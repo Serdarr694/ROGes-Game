@@ -1,0 +1,1907 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>BloxVerse — Oyun, 3D Stüdyo & 3D Avatar Editörü</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+    input, textarea, select { user-select: text; -webkit-user-select: text; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: #111216; color: #ffffff; touch-action: none; overscroll-behavior: none; overscroll-behavior-y: contain;
+    }
+    #game-canvas, #studio-canvas, #avatar-canvas { display: block; width: 100%; height: 100%; outline: none; touch-action: none; }
+    .rbx-glass { background: rgba(25, 27, 31, 0.9); border: 1px solid rgba(255, 255, 255, 0.12); }
+    .rbx-card { background: #1d1f24; border: 1px solid rgba(255, 255, 255, 0.08); transition: transform 0.15s ease, border-color 0.15s ease; }
+    .rbx-card:hover { border-color: rgba(255, 255, 255, 0.22); }
+    .rbx-play-btn { background: #00b06f; transition: background-color 0.15s ease, transform 0.1s ease; }
+    .rbx-play-btn:hover { background: #00c87e; }
+    .rbx-play-btn:active { transform: scale(0.96); }
+    .rbx-btn { transition: transform 0.1s ease, background-color 0.15s ease; }
+    .rbx-btn:active { transform: scale(0.94); }
+    .scroll-thin::-webkit-scrollbar { width: 5px; height: 5px; }
+    .scroll-thin::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 4px; }
+    @keyframes popIn {
+      0% { transform: translate(-50%, -14px) scale(0.92); opacity: 0; }
+      100% { transform: translate(-50%, 0) scale(1); opacity: 1; }
+    }
+    .toast-anim { animation: popIn 0.2s ease-out forwards; }
+  </style>
+<script src="/socket.io/socket.io.js"></script>
+</head>
+<body>
+
+  <!-- ==================== KAYIT OL / GIRIS YAP EKRANI ==================== -->
+  <div id="auth-screen" class="fixed inset-0 z-40 flex items-center justify-center bg-[#0d0f13] p-4 overflow-y-auto">
+    <div class="w-full max-w-md rbx-card rounded-2xl p-6 shadow-2xl space-y-5">
+      <div class="flex flex-col items-center text-center gap-2">
+        <div class="w-12 h-12 rounded-2xl bg-white text-[#111216] flex items-center justify-center shadow-lg">
+          <svg class="w-7 h-7" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M5.2 2.5L21.5 6.8L17.2 21.5L2.5 17.2L5.2 2.5ZM10.4 9.9L9.6 13.6L13.3 14.4L14.1 10.7L10.4 9.9Z"/>
+          </svg>
+        </div>
+        <h1 class="text-2xl font-black tracking-tight">BloxVerse</h1>
+        <p class="text-xs text-white/55">Devam etmek için kayıt ol veya hesabına giriş yap</p>
+      </div>
+
+      <!-- Mode Switcher: Kayıt Ol / Giriş Yap -->
+      <div class="grid grid-cols-2 gap-2 bg-[#111216] p-1 rounded-xl border border-white/10">
+        <button type="button" id="auth-tab-register" class="py-2 rounded-lg text-xs font-extrabold bg-sky-500 text-slate-950">Kayıt Ol</button>
+        <button type="button" id="auth-tab-login" class="py-2 rounded-lg text-xs font-extrabold text-white/70 hover:text-white">Giriş Yap</button>
+      </div>
+
+      <!-- Register Form -->
+      <form id="register-form" class="space-y-3 text-xs">
+        <div class="space-y-1">
+          <label class="font-bold text-white/75">Kullanıcı Adı</label>
+          <input id="reg-username" type="text" required minlength="3" maxlength="16" placeholder="Örn: BaconPro_TR" class="w-full bg-[#111216] border border-white/15 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-sky-400" />
+        </div>
+        <div class="space-y-1">
+          <label class="font-bold text-white/75">Şifre</label>
+          <input id="reg-password" type="password" required minlength="4" maxlength="32" placeholder="En az 4 karakter" class="w-full bg-[#111216] border border-white/15 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-sky-400" />
+        </div>
+        <div class="space-y-1">
+          <label class="font-bold text-white/75">Cinsiyet</label>
+          <select id="reg-gender" class="w-full bg-[#111216] border border-white/15 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-sky-400">
+            <option value="Erkek">Erkek</option>
+            <option value="Kadın">Kadın</option>
+            <option value="Belirtmek İstemiyorum">Belirtmek İstemiyorum</option>
+          </select>
+        </div>
+        <div id="reg-error" class="hidden text-rose-400 font-semibold text-xs"></div>
+        <button type="submit" class="w-full py-3 rounded-xl rbx-play-btn text-white font-extrabold text-sm shadow-lg">Kayıt Ol ve Başla</button>
+      </form>
+
+      <!-- Login Form -->
+      <form id="login-form" class="hidden space-y-3 text-xs">
+        <div class="space-y-1">
+          <label class="font-bold text-white/75">Kullanıcı Adı</label>
+          <input id="login-username" type="text" required placeholder="Kullanıcı adın" class="w-full bg-[#111216] border border-white/15 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-sky-400" />
+        </div>
+        <div class="space-y-1">
+          <label class="font-bold text-white/75">Şifre</label>
+          <input id="login-password" type="password" required placeholder="Şifren" class="w-full bg-[#111216] border border-white/15 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-sky-400" />
+        </div>
+        <div id="login-error" class="hidden text-rose-400 font-semibold text-xs"></div>
+        <button type="submit" class="w-full py-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-sm shadow-lg">Giriş Yap</button>
+      </form>
+
+      <!-- Google & Phone Sign-In -->
+      <div class="space-y-2.5 pt-2 border-t border-white/10">
+        <div class="text-[11px] text-center text-white/50 font-semibold">veya hızlı giriş yap</div>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" id="btn-google-login" class="py-2.5 px-3 rounded-xl bg-white hover:bg-gray-100 text-slate-900 font-bold text-xs flex items-center justify-center gap-1.5 shadow">
+            <span class="font-black text-blue-600">G</span> Google ile Giriş
+          </button>
+          <button type="button" id="btn-phone-toggle" class="py-2.5 px-3 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 font-bold text-xs flex items-center justify-center gap-1.5">
+            📱 Telefonla Giriş
+          </button>
+        </div>
+
+        <!-- Phone Auth Box -->
+        <div id="phone-auth-box" class="hidden space-y-2 bg-[#111216] p-3 rounded-xl border border-white/10 text-xs">
+          <div class="flex gap-2">
+            <input id="phone-number-input" type="tel" placeholder="+90 5XX XXX XX XX" class="flex-1 bg-[#191b1f] border border-white/15 rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none focus:border-emerald-400" />
+            <button type="button" id="btn-send-sms" class="px-3 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold">Kod Gönder</button>
+          </div>
+          <div id="phone-code-row" class="hidden flex gap-2">
+            <input id="phone-code-input" type="text" placeholder="6 haneli SMS kodu" class="flex-1 bg-[#191b1f] border border-white/15 rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none focus:border-emerald-400" />
+            <button type="button" id="btn-verify-sms" class="px-3 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold">Doğrula</button>
+          </div>
+          <div id="recaptcha-container"></div>
+          <div id="phone-error" class="hidden text-rose-400 font-semibold text-[11px]"></div>
+        </div>
+      </div>
+
+      <div id="firebase-status-badge" class="text-[11px] text-center text-white/45 pt-1">
+        Veri Kaydı: Firebase Aktif (roges-c2ba1)
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== ROBLOX-STYLE MAIN MENU ==================== -->
+  <div id="main-menu" class="hidden fixed inset-0 z-30 flex flex-col bg-[#111216]">
+    <header class="h-12 sm:h-14 shrink-0 bg-[#191b1f] border-b border-white/10 px-3 sm:px-5 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-white text-[#111216] flex items-center justify-center shadow">
+          <svg class="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M5.2 2.5L21.5 6.8L17.2 21.5L2.5 17.2L5.2 2.5ZM10.4 9.9L9.6 13.6L13.3 14.4L14.1 10.7L10.4 9.9Z"/>
+          </svg>
+        </div>
+        <span class="font-black text-base sm:text-lg tracking-tight">BloxVerse</span>
+        <button type="button" id="btn-logout" class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/30">Çıkış Yap</button>
+      </div>
+
+      <div class="flex-1 max-w-md">
+        <div class="relative">
+          <input id="menu-search" type="text" placeholder="Oyun veya arkadaş ara..." class="w-full bg-[#111216] border border-white/10 rounded-full pl-8 pr-3 py-1 text-xs sm:text-sm text-white placeholder-white/40 focus:outline-none focus:border-white/30" />
+          <svg class="w-3.5 h-3.5 text-white/40 absolute left-3 top-1/2 -translate-y-1/2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <div class="flex items-center gap-1.5 bg-[#111216] border border-white/10 px-2.5 py-1 rounded-full text-xs font-bold">
+          <span class="w-3 h-3 rounded-full bg-amber-400 inline-block"></span>
+          <span id="menu-coins" class="text-amber-300">0</span>
+        </div>
+        <button type="button" id="btn-menu-profile" class="flex items-center gap-2 bg-[#111216] hover:bg-white/10 border border-white/10 pl-1.5 pr-2.5 py-1 rounded-full text-xs font-semibold">
+          <span id="menu-avatar-dot" class="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-[#7a4b2a] flex items-center justify-center text-[11px] font-black text-white">B</span>
+          <span id="menu-player-name" class="hidden sm:inline max-w-[100px] truncate">Bacon_Oyuncu</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="flex-1 flex overflow-hidden">
+      <!-- Desktop Sidebar -->
+      <aside class="hidden md:flex w-48 shrink-0 bg-[#191b1f] border-r border-white/10 flex-col p-2.5 gap-1">
+        <button type="button" data-tab="home" class="nav-tab flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold bg-white/10 text-white">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+          Ana Sayfa
+        </button>
+        <button type="button" data-tab="discover" class="nav-tab flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-white/65 hover:bg-white/5 hover:text-white">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+          Oyunlar
+        </button>
+        <button type="button" data-tab="studio" class="nav-tab flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-sky-400 hover:bg-sky-500/10">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+          Stüdyo
+        </button>
+        <button type="button" data-tab="avatar" class="nav-tab flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-white/65 hover:bg-white/5 hover:text-white">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          Avatar
+        </button>
+        <button type="button" data-tab="friends" class="nav-tab flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-white/65 hover:bg-white/5 hover:text-white">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+          Arkadaşlar
+          <span id="friends-badge" class="ml-auto text-[10px] px-1.5 py-0.5 rounded-full bg-sky-500/20 text-sky-300 font-bold">2</span>
+        </button>
+        <button type="button" data-tab="settings" class="nav-tab flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-white/65 hover:bg-white/5 hover:text-white">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          Ayarlar
+        </button>
+      </aside>
+
+      <main class="flex-1 overflow-y-auto scroll-thin p-3 sm:p-5 pb-16 md:pb-5">
+        <!-- Home -->
+        <section id="tab-home" class="tab-section space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h1 class="text-xl sm:text-2xl font-extrabold">Hoş Geldin, <span id="home-greeting-name" class="text-sky-400">Bacon_Oyuncu</span>!</h1>
+              <p class="text-xs text-white/55 mt-0.5">Hazır oyunlara katıl veya Stüdyo'da kendi 3D oyununu yap!</p>
+            </div>
+            <div class="flex gap-2">
+              <button type="button" id="btn-goto-studio" class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-xs sm:text-sm">Stüdyoyu Aç</button>
+              <button type="button" id="btn-quick-play" class="rbx-play-btn px-5 py-2 rounded-xl font-extrabold text-xs sm:text-sm text-white flex items-center gap-2 shadow-lg">
+                <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                Hemen Oyna
+              </button>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <h2 class="text-sm font-bold text-white/90">Arkadaşlar (<span id="home-friends-count">2</span>)</h2>
+              <button type="button" id="btn-goto-friends" class="text-xs text-sky-400 hover:underline font-semibold">Tümünü Gör / Ekle</button>
+            </div>
+            <div id="home-friends-strip" class="flex gap-3 overflow-x-auto scroll-thin pb-1"></div>
+          </div>
+
+          <div class="space-y-3">
+            <h2 class="text-base font-extrabold">Önerilen Oyunlar</h2>
+            <div id="home-games-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+          </div>
+        </section>
+
+        <!-- Discover -->
+        <section id="tab-discover" class="tab-section hidden space-y-4">
+          <h1 class="text-xl font-extrabold">Tüm Oyunlar & Sunucular</h1>
+          <div id="discover-games-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        </section>
+
+        <!-- ==================== ROBLOX STUDIO-STYLE WORKSPACE ==================== -->
+        <section id="tab-studio" class="tab-section hidden flex flex-col gap-2.5 h-full">
+          <!-- Top Ribbon Toolbar -->
+          <div class="rbx-card rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-xs font-black text-sky-400 mr-1">ROBLOX STÜDYO</span>
+              <button type="button" data-add-type="solid" class="studio-add-btn px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-[11px] font-bold">+ Part</button>
+              <button type="button" data-add-type="lava" class="studio-add-btn px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-[11px] font-bold">+ Lav</button>
+              <button type="button" data-add-type="bounce" class="studio-add-btn px-2.5 py-1 rounded-lg bg-lime-600 hover:bg-lime-500 text-[11px] font-bold">+ Zıplama</button>
+              <button type="button" data-add-type="checkpoint" class="studio-add-btn px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-[11px] font-bold">+ Kontrol</button>
+              <button type="button" data-add-type="finish" class="studio-add-btn px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] font-bold">+ Bitiş</button>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button type="button" id="btn-studio-clear" class="px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-300 text-[11px] font-bold">Temizle</button>
+              <button type="button" id="btn-run-script" class="px-3 py-1 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 text-[11px] font-extrabold">Kodu Çalıştır</button>
+              <button type="button" id="btn-studio-play" class="rbx-play-btn px-3.5 py-1 rounded-lg text-white text-[11px] font-extrabold flex items-center gap-1">▶ Oyna (Play)</button>
+            </div>
+          </div>
+
+          <!-- Center 3D Viewport + Right Explorer & Properties -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-2.5 flex-1 min-h-[280px]">
+            <!-- Center Live 3D Viewport -->
+            <div class="lg:col-span-8 relative rounded-xl overflow-hidden border border-white/15 bg-[#0b101b] min-h-[240px]">
+              <canvas id="studio-canvas"></canvas>
+              <div class="absolute top-2 left-2 px-2 py-1 rounded bg-black/60 text-[10px] font-bold text-white/80 pointer-events-none">
+                3D Sahne Önizleme (Sürükle: Döndür)
+              </div>
+              <div id="studio-selected-hud" class="absolute bottom-2 left-2 px-2.5 py-1 rounded bg-black/70 text-[11px] font-mono text-sky-300 pointer-events-none">
+                Seçili: -
+              </div>
+            </div>
+
+            <!-- Right Panel: Explorer + Properties -->
+            <div class="lg:col-span-4 flex flex-col gap-2.5">
+              <!-- Explorer -->
+              <div class="rbx-card rounded-xl p-2.5 flex-1 flex flex-col min-h-[120px]">
+                <div class="flex items-center justify-between text-[11px] font-extrabold text-white/75 uppercase pb-1.5 border-b border-white/10">
+                  <span>Explorer (Workspace)</span>
+                  <span id="studio-part-count" class="text-sky-400">2</span>
+                </div>
+                <div id="studio-parts-list" class="flex-1 max-h-36 overflow-y-auto scroll-thin space-y-1 pt-1.5"></div>
+              </div>
+
+              <!-- Properties -->
+              <div class="rbx-card rounded-xl p-2.5 space-y-2 text-[11px]">
+                <div class="font-extrabold text-white/75 uppercase border-b border-white/10 pb-1">Properties (Özellikler)</div>
+                <div class="grid grid-cols-3 gap-1.5">
+                  <label class="space-y-0.5"><span class="text-white/55">Pos X</span><input id="prop-x" type="number" step="1" class="w-full bg-[#111216] border border-white/15 rounded px-1.5 py-1" /></label>
+                  <label class="space-y-0.5"><span class="text-white/55">Pos Y</span><input id="prop-y" type="number" step="1" class="w-full bg-[#111216] border border-white/15 rounded px-1.5 py-1" /></label>
+                  <label class="space-y-0.5"><span class="text-white/55">Pos Z</span><input id="prop-z" type="number" step="1" class="w-full bg-[#111216] border border-white/15 rounded px-1.5 py-1" /></label>
+                </div>
+                <div class="grid grid-cols-4 gap-1.5 items-end">
+                  <label class="space-y-0.5"><span class="text-white/55">Size X</span><input id="prop-w" type="number" min="1" step="1" class="w-full bg-[#111216] border border-white/15 rounded px-1.5 py-1" /></label>
+                  <label class="space-y-0.5"><span class="text-white/55">Size Y</span><input id="prop-h" type="number" min="0.5" step="0.5" class="w-full bg-[#111216] border border-white/15 rounded px-1.5 py-1" /></label>
+                  <label class="space-y-0.5"><span class="text-white/55">Size Z</span><input id="prop-d" type="number" min="1" step="1" class="w-full bg-[#111216] border border-white/15 rounded px-1.5 py-1" /></label>
+                  <label class="space-y-0.5"><span class="text-white/55">Color</span><input id="prop-color" type="color" class="w-full h-6 bg-[#111216] border border-white/15 rounded cursor-pointer" /></label>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bottom Dock: Script Editor & Output -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-2.5">
+            <div class="lg:col-span-8 rbx-card rounded-xl p-2.5 flex flex-col gap-1.5">
+              <div class="text-[11px] font-extrabold text-white/75 flex justify-between">
+                <span>Script.lua (Kod Editörü)</span>
+                <span class="text-white/45 font-normal">player.WalkSpeed, player.JumpPower, spawnBlock(...)</span>
+              </div>
+              <textarea id="studio-code" spellcheck="false" class="w-full h-24 bg-[#0d0f13] border border-white/15 rounded-lg p-2 font-mono text-[11px] text-emerald-300 focus:outline-none focus:border-sky-400 resize-none">player.WalkSpeed = 14;
+player.JumpPower = 16;
+spawnBlock(0, 2, -16, 5, 1.5, 5, "#a855f7", "bounce");
+spawnBlock(0, 7, -28, 7, 1.5, 7, "#fbbf24", "finish");
+print("Sahne ve kod hazır!");</textarea>
+            </div>
+            <div class="lg:col-span-4 rbx-card rounded-xl p-2.5 flex flex-col gap-1.5">
+              <div class="text-[11px] font-extrabold text-white/75">Output (Çıktı)</div>
+              <div id="studio-output" class="h-24 overflow-y-auto scroll-thin bg-[#0d0f13] border border-white/10 rounded-lg p-2 font-mono text-[11px] text-white/75">Output hazır...</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== ROBLOX AVATAR EDITOR ==================== -->
+        <section id="tab-avatar" class="tab-section hidden space-y-4">
+          <h1 class="text-xl font-extrabold">Avatar Düzenleyici</h1>
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <!-- Live 3D Character Preview -->
+            <div class="lg:col-span-5 relative rounded-2xl overflow-hidden border border-white/15 bg-gradient-to-b from-[#1e293b] to-[#0f172a] h-72 sm:h-96">
+              <canvas id="avatar-canvas"></canvas>
+              <div class="absolute bottom-2.5 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-black/60 text-[11px] font-semibold text-white/80 pointer-events-none">
+                Sürükleyerek Döndür
+              </div>
+            </div>
+
+            <!-- Avatar Categories -->
+            <div class="lg:col-span-7 rbx-card rounded-2xl p-4 sm:p-5 space-y-4 text-xs">
+              <div class="space-y-1.5">
+                <label class="font-bold text-white/75">Oyuncu Adın</label>
+                <div class="flex gap-2">
+                  <input id="input-player-name" type="text" maxlength="16" value="Bacon_Oyuncu" class="flex-1 bg-[#111216] border border-white/15 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-sky-400" />
+                  <button type="button" id="btn-save-name" class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-xs font-bold text-slate-950">Kaydet</button>
+                </div>
+              </div>
+
+              <!-- Hair Style -->
+              <div class="space-y-1.5">
+                <label class="font-bold text-white/75">Saç / Şapka (Hair)</label>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <button type="button" data-hair="bacon" class="hair-opt px-2.5 py-2 rounded-xl bg-sky-500/25 border border-sky-400 font-bold">🥓 Bacon Saç</button>
+                  <button type="button" data-hair="spiky" class="hair-opt px-2.5 py-2 rounded-xl bg-[#111216] border border-white/15 font-bold">⚡ Dikenli</button>
+                  <button type="button" data-hair="cap" class="hair-opt px-2.5 py-2 rounded-xl bg-[#111216] border border-white/15 font-bold">🧢 Şapka</button>
+                  <button type="button" data-hair="none" class="hair-opt px-2.5 py-2 rounded-xl bg-[#111216] border border-white/15 font-bold">Saçsız</button>
+                </div>
+              </div>
+
+              <!-- Face Style -->
+              <div class="space-y-1.5">
+                <label class="font-bold text-white/75">Yüz (Face)</label>
+                <div class="grid grid-cols-3 gap-2">
+                  <button type="button" data-face="smile" class="face-opt px-2.5 py-2 rounded-xl bg-sky-500/25 border border-sky-400 font-bold">🙂 Klasik</button>
+                  <button type="button" data-face="cool" class="face-opt px-2.5 py-2 rounded-xl bg-[#111216] border border-white/15 font-bold">😎 Gözlüklü</button>
+                  <button type="button" data-face="wow" class="face-opt px-2.5 py-2 rounded-xl bg-[#111216] border border-white/15 font-bold">😮 Şaşkın</button>
+                </div>
+              </div>
+
+              <!-- Skin Tone -->
+              <div class="space-y-1.5">
+                <label class="font-bold text-white/75">Ten Rengi (Skin Tone)</label>
+                <div class="flex items-center gap-2.5 flex-wrap">
+                  <button type="button" data-skin="#f3c99f" class="skin-swatch w-8 h-8 rounded-full bg-[#f3c99f] ring-2 ring-white"></button>
+                  <button type="button" data-skin="#fcd34d" class="skin-swatch w-8 h-8 rounded-full bg-[#fcd34d]"></button>
+                  <button type="button" data-skin="#e5a97c" class="skin-swatch w-8 h-8 rounded-full bg-[#e5a97c]"></button>
+                  <button type="button" data-skin="#8d5524" class="skin-swatch w-8 h-8 rounded-full bg-[#8d5524]"></button>
+                </div>
+              </div>
+
+              <!-- Jacket Color -->
+              <div class="space-y-1.5">
+                <label class="font-bold text-white/75">Ceket / Gövde Rengi</label>
+                <div id="avatar-colors" class="flex items-center gap-2.5 flex-wrap">
+                  <button type="button" data-color="#2d3138" class="color-swatch w-8 h-8 rounded-xl bg-[#2d3138] ring-2 ring-white"></button>
+                  <button type="button" data-color="#2563eb" class="color-swatch w-8 h-8 rounded-xl bg-blue-600"></button>
+                  <button type="button" data-color="#ef4444" class="color-swatch w-8 h-8 rounded-xl bg-red-500"></button>
+                  <button type="button" data-color="#10b981" class="color-swatch w-8 h-8 rounded-xl bg-emerald-500"></button>
+                  <button type="button" data-color="#a855f7" class="color-swatch w-8 h-8 rounded-xl bg-purple-500"></button>
+                </div>
+              </div>
+
+              <!-- Pants Color -->
+              <div class="space-y-1.5">
+                <label class="font-bold text-white/75">Pantolon Rengi</label>
+                <div class="flex items-center gap-2.5 flex-wrap">
+                  <button type="button" data-pants="#1e293b" class="pants-swatch w-8 h-8 rounded-xl bg-slate-800 ring-2 ring-white"></button>
+                  <button type="button" data-pants="#111827" class="pants-swatch w-8 h-8 rounded-xl bg-gray-900"></button>
+                  <button type="button" data-pants="#1d4ed8" class="pants-swatch w-8 h-8 rounded-xl bg-blue-700"></button>
+                  <button type="button" data-pants="#3f6212" class="pants-swatch w-8 h-8 rounded-xl bg-lime-800"></button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Friends -->
+        <section id="tab-friends" class="tab-section hidden max-w-2xl space-y-5">
+          <div>
+            <h1 class="text-xl font-extrabold">Arkadaşlar</h1>
+            <p class="text-xs text-white/55 mt-0.5">Sunucuya bağlanan gerçek oyuncular burada <b>Önerilen Arkadaşlar</b> listesinde görünür.</p>
+          </div>
+          <div class="space-y-2"><h2 class="text-sm font-bold text-white/85">Ekli Arkadaşların</h2><div id="friends-added-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div></div>
+          <div class="space-y-2"><h2 class="text-sm font-bold text-white/85">Önerilen Arkadaşlar (Gerçek Oyuncular)</h2><div id="friends-discover-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div></div>
+        </section>
+
+        <!-- Settings -->
+        <section id="tab-settings" class="tab-section hidden max-w-2xl space-y-4">
+          <h1 class="text-xl font-extrabold">Roblox Tarzı Ayarlar</h1>
+          <div class="rbx-card rounded-2xl p-5 space-y-4 text-xs sm:text-sm">
+            <div class="flex items-center justify-between gap-4">
+              <div><div class="font-bold">Hareket Modu (Movement Mode)</div><div class="text-xs text-white/50">Yatay/dokunmatik ekranda Joystick otomatik açılır</div></div>
+              <select id="set-movement" class="bg-[#111216] border border-white/15 rounded-xl px-3 py-1.5 text-xs font-bold">
+                <option value="auto">Otomatik (Mobil/Yatay)</option>
+                <option value="joystick">Daima Joystick Göster</option>
+                <option value="keyboard">Sadece Klavye + Fare</option>
+              </select>
+            </div>
+            <div class="flex items-center justify-between gap-4">
+              <div><div class="font-bold">Kamera Modu</div></div>
+              <select id="set-cammode" class="bg-[#111216] border border-white/15 rounded-xl px-3 py-1.5 text-xs font-bold">
+                <option value="classic">Klasik</option><option value="follow">Takip (Follow)</option>
+              </select>
+            </div>
+            <div class="space-y-1.5"><div class="flex justify-between text-xs font-bold"><span>Kamera Hassasiyeti</span><span id="set-sens-val" class="text-sky-400">1.0x</span></div><input id="set-sens" type="range" min="0.2" max="2.5" step="0.1" value="1.0" class="w-full accent-sky-400" /></div>
+            <div class="flex items-center justify-between"><div><div class="font-bold">Kamerayı Ters Çevir (Invert Y)</div></div><input id="set-inverty" type="checkbox" class="w-5 h-5 accent-sky-500" /></div>
+            <div class="flex items-center justify-between"><div><div class="font-bold">Shift Lock Anahtarı</div></div><input id="set-shiftlock-chk" type="checkbox" class="w-5 h-5 accent-sky-500" /></div>
+            <div class="space-y-1.5"><div class="flex justify-between text-xs font-bold"><span>Grafik Kalitesi (1 - 10)</span><span id="set-gfx-val" class="text-emerald-400">5 / 10</span></div><input id="set-gfx" type="range" min="1" max="10" step="1" value="5" class="w-full accent-emerald-400" /></div>
+            <div class="space-y-1.5"><div class="flex justify-between text-xs font-bold"><span>Ses Seviyesi</span><span id="set-vol-val" class="text-amber-300">80%</span></div><input id="set-vol" type="range" min="0" max="100" step="10" value="80" class="w-full accent-amber-400" /></div>
+            <div class="flex items-center justify-between"><div><div class="font-bold">Performans İstatistikleri (FPS)</div></div><input id="set-perf" type="checkbox" class="w-5 h-5 accent-sky-500" /></div>
+            <div class="flex items-center justify-between pt-2 border-t border-white/10"><div><div class="font-bold">Tam Ekran</div></div><button type="button" id="btn-fullscreen-menu" class="px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold">Aç/Kapat</button></div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- Mobile Bottom Nav -->
+    <nav class="md:hidden fixed bottom-0 inset-x-0 h-12 bg-[#191b1f] border-t border-white/10 flex items-center justify-around z-30">
+      <button type="button" data-tab="home" class="nav-tab-m text-[11px] font-semibold text-white">Ana Sayfa</button>
+      <button type="button" data-tab="studio" class="nav-tab-m text-[11px] font-semibold text-sky-400">Stüdyo</button>
+      <button type="button" data-tab="avatar" class="nav-tab-m text-[11px] font-semibold text-white/55">Avatar</button>
+      <button type="button" data-tab="friends" class="nav-tab-m text-[11px] font-semibold text-white/55">Arkadaş</button>
+      <button type="button" data-tab="settings" class="nav-tab-m text-[11px] font-semibold text-white/55">Ayarlar</button>
+    </nav>
+  </div>
+
+  <!-- ==================== 3D IN-GAME VIEW ==================== -->
+  <div id="game-view" class="hidden fixed inset-0 z-10">
+    <canvas id="game-canvas"></canvas>
+
+    <button type="button" id="btn-unblock-audio" class="hidden fixed top-14 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 font-extrabold text-xs shadow-xl animate-bounce">🔊 Karşı Sesi Aç</button>
+    <div id="perf-stats" class="hidden fixed top-14 right-3 z-20 rbx-glass px-2.5 py-1 rounded-lg font-mono text-[11px] text-emerald-300 pointer-events-none">
+      FPS: <span id="fps-val">60</span> | Ping: <span id="perf-ping">24ms</span>
+    </div>
+
+    <!-- Top-Left HUD -->
+    <div class="fixed top-2.5 left-3 z-20 flex items-center gap-1.5 flex-wrap">
+      <button type="button" id="btn-menu" title="Ayarlar / Menü" class="rbx-glass rbx-btn w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center hover:bg-white/15">
+        <svg class="w-4 h-4 sm:w-5 sm:h-5 text-white" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M5.2 2.5L21.5 6.8L17.2 21.5L2.5 17.2L5.2 2.5ZM10.4 9.9L9.6 13.6L13.3 14.4L14.1 10.7L10.4 9.9Z"/>
+        </svg>
+      </button>
+
+      <button type="button" id="btn-chat-toggle" title="Sohbet" class="rbx-glass rbx-btn w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center hover:bg-white/15">
+        <svg class="w-4 h-4 sm:w-5 sm:h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      </button>
+
+      <button type="button" id="btn-hud-hide" title="Arayüzü Gizle/Göster" class="rbx-glass rbx-btn w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center hover:bg-white/15">
+        <svg id="icon-eye-open" class="w-4 h-4 sm:w-5 sm:h-5 text-white/85" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+        <svg id="icon-eye-closed" class="hidden w-4 h-4 sm:w-5 sm:h-5 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+      </button>
+
+      <button type="button" id="btn-mic-toggle" title="Mikrofonla Sohbet" class="hud-hideable rbx-glass rbx-btn px-2.5 h-9 sm:h-10 rounded-xl flex items-center gap-1.5 text-xs font-bold hover:bg-white/15">
+        <svg id="icon-mic-off" class="w-4 h-4 text-white/70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="1" y1="1" x2="23" y2="23"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"/>
+          <path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/>
+        </svg>
+        <svg id="icon-mic-on" class="hidden w-4 h-4 text-emerald-400 animate-pulse" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+          <path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/>
+        </svg>
+        <span id="mic-label" class="hidden md:inline text-white/75">Mikrofon</span>
+      </button>
+
+      <button type="button" id="btn-shiftlock" title="Shift Lock" class="hud-hideable rbx-glass rbx-btn w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center hover:bg-white/15">
+        <svg class="w-4 h-4 text-white/75" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/></svg>
+      </button>
+
+      <button type="button" id="btn-emote" title="Dans" class="hud-hideable rbx-glass rbx-btn px-2 h-9 sm:h-10 rounded-xl flex items-center gap-1 text-xs font-bold hover:bg-white/15">
+        <span>💃</span>
+      </button>
+
+      <button type="button" id="btn-respawn" title="Yeniden Doğ (R)" class="hud-hideable rbx-glass rbx-btn w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center hover:bg-white/15">
+        <svg class="w-4 h-4 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+      </button>
+
+      <div id="server-pill" class="hud-hideable rbx-glass px-2.5 h-9 sm:h-10 rounded-xl hidden md:flex items-center gap-1.5 text-xs font-medium cursor-pointer hover:bg-white/15">
+        <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+        <span id="server-name-label" class="font-semibold text-white/95">TR-İstanbul #104</span>
+        <span id="server-ping-label" class="text-emerald-400 font-mono">24ms</span>
+      </div>
+    </div>
+
+    <!-- Live Chat Box — ALWAYS TOP-LEFT below top bar (like real Roblox!) -->
+    <div id="chat-panel" class="hidden sm:flex fixed top-14 left-3 z-20 w-60 sm:w-72 rbx-glass rounded-xl overflow-hidden shadow-xl flex-col">
+      <div id="chat-messages" class="p-2 h-24 overflow-y-auto scroll-thin space-y-1 text-xs leading-snug"></div>
+      <form id="chat-form" class="flex border-t border-white/10 bg-black/30">
+        <input id="chat-input" type="text" maxlength="80" placeholder="Yaz veya /e dance..." class="flex-1 bg-transparent px-2.5 py-1 text-xs text-white placeholder-white/40 focus:outline-none" />
+        <button type="submit" class="px-2.5 text-xs font-semibold text-sky-400 hover:text-sky-300">Gönder</button>
+      </form>
+    </div>
+
+    <!-- Top-Center Stage & Coin Pill -->
+    <div id="hud-center-pill" class="hud-hideable fixed top-2.5 left-1/2 -translate-x-1/2 z-20 hidden lg:flex items-center gap-3 rbx-glass px-4 h-10 rounded-xl">
+      <div class="flex items-center gap-1.5 text-xs font-bold"><span class="text-sky-400">AŞAMA</span><span id="hud-stage" class="bg-sky-500/20 text-sky-300 px-2 py-0.5 rounded-md border border-sky-400/30">1 / 10</span></div>
+      <div class="w-px h-4 bg-white/15"></div>
+      <div class="flex items-center gap-1.5 text-xs font-bold"><span class="w-3.5 h-3.5 rounded-full bg-amber-400 inline-block"></span><span id="hud-coins" class="text-amber-300">0</span></div>
+    </div>
+
+    <!-- Top-Right Leaderboard -->
+    <div id="hud-top-right" class="hud-hideable fixed top-2.5 right-3 z-20 flex flex-col items-end gap-2">
+      <div class="flex items-center gap-1.5">
+        <div class="lg:hidden rbx-glass px-2.5 h-9 sm:h-10 rounded-xl flex items-center gap-2 text-xs font-bold">
+          <span id="hud-stage-mobile" class="text-sky-300">1/10</span>
+          <span class="text-white/25">|</span>
+          <span id="hud-coins-mobile" class="text-amber-300">0</span>
+        </div>
+        <button type="button" id="btn-lb-toggle" class="rbx-glass rbx-btn px-2.5 h-9 sm:h-10 rounded-xl text-xs font-semibold flex items-center gap-1.5 hover:bg-white/15">
+          <svg class="w-4 h-4 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+          <span id="player-count-label">7</span>
+        </button>
+      </div>
+      <div id="leaderboard-panel" class="hidden md:block rbx-glass w-56 rounded-xl p-2 text-xs shadow-xl">
+        <div class="flex items-center justify-between text-[10px] font-bold text-white/60 uppercase pb-1 mb-1 border-b border-white/10"><span>Oyuncular</span><span>Aşama</span></div>
+        <div id="leaderboard-list" class="space-y-1 max-h-40 overflow-y-auto scroll-thin"></div>
+      </div>
+    </div>
+
+    <!-- Gear Hotbar -->
+    <div id="gear-hotbar" class="fixed bottom-2.5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 rbx-glass p-1.5 rounded-2xl shadow-2xl">
+      <button type="button" data-gear="speed" class="gear-slot rbx-btn relative w-11 h-11 sm:w-13 sm:h-13 rounded-xl bg-black/40 border border-white/15 flex flex-col items-center justify-center text-[10px] font-bold hover:bg-white/10">
+        <span class="absolute top-0.5 left-1 text-[9px] text-white/50">1</span><span class="text-sm sm:text-base">🔴</span><span>Hız</span>
+      </button>
+      <button type="button" data-gear="gravity" class="gear-slot rbx-btn relative w-11 h-11 sm:w-13 sm:h-13 rounded-xl bg-black/40 border border-white/15 flex flex-col items-center justify-center text-[10px] font-bold hover:bg-white/10">
+        <span class="absolute top-0.5 left-1 text-[9px] text-white/50">2</span><span class="text-sm sm:text-base">🔵</span><span>Zıpla+</span>
+      </button>
+      <button type="button" data-gear="cola" class="gear-slot rbx-btn relative w-11 h-11 sm:w-13 sm:h-13 rounded-xl bg-black/40 border border-white/15 flex flex-col items-center justify-center text-[10px] font-bold hover:bg-white/10">
+        <span class="absolute top-0.5 left-1 text-[9px] text-white/50">3</span><span class="text-sm sm:text-base">🥤</span><span>Cola</span>
+      </button>
+      <button type="button" data-gear="sword" class="gear-slot rbx-btn relative w-11 h-11 sm:w-13 sm:h-13 rounded-xl bg-black/40 border border-white/15 flex flex-col items-center justify-center text-[10px] font-bold hover:bg-white/10">
+        <span class="absolute top-0.5 left-1 text-[9px] text-white/50">4</span><span class="text-sm sm:text-base">⚔️</span><span>Kılıç</span>
+      </button>
+    </div>
+
+    <button type="button" id="btn-use-gear" class="hidden fixed bottom-24 right-4 z-20 px-3 py-1.5 rounded-xl rbx-glass border border-amber-400/50 bg-amber-500/25 text-xs font-extrabold text-amber-200 shadow-lg">Kullan</button>
+
+    <!-- Virtual Analog Joystick (Visible in Portrait AND Landscape Mobile/Touch!) -->
+    <div id="joystick-zone" class="fixed bottom-4 left-4 z-20 w-24 h-24 sm:w-28 sm:h-28 rounded-full rbx-glass border-2 border-white/25 flex items-center justify-center touch-none">
+      <div id="joystick-knob" class="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-white/85 shadow-lg pointer-events-none transition-transform duration-75"></div>
+    </div>
+
+    <!-- Mobile Jump Button (Visible in Portrait AND Landscape Mobile/Touch!) -->
+    <button type="button" id="btn-touch-jump" class="fixed bottom-4 right-4 z-20 w-[68px] h-[68px] sm:w-[74px] sm:h-[74px] rounded-full rbx-glass border-2 border-emerald-400/65 bg-emerald-500/35 active:bg-emerald-500/55 active:scale-95 flex flex-col items-center justify-center font-extrabold text-[11px] tracking-wide shadow-xl touch-none">
+      <svg class="w-5 h-5 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="18 15 12 9 6 15"/></svg>
+      ZIPLA
+    </button>
+
+    <!-- In-Game Roblox Settings & Server Modal -->
+    <div id="menu-modal" class="hidden fixed inset-0 z-40 bg-black/70 flex items-center justify-center p-4">
+      <div class="rbx-glass w-full max-w-md rounded-2xl p-5 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto scroll-thin">
+        <div class="flex items-center justify-between border-b border-white/10 pb-3">
+          <div><h2 class="text-lg font-extrabold">Ayarlar & Sunucu</h2><p class="text-xs text-white/60">Tüm Roblox ayarları ve sunucu seçimi</p></div>
+          <button type="button" id="btn-close-menu" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center text-sm font-bold">✕</button>
+        </div>
+
+        <div class="space-y-2.5 bg-black/25 p-3.5 rounded-xl border border-white/10 text-xs">
+          <div class="flex items-center justify-between"><span class="font-bold">Hareket Modu</span><select id="ingame-movement" class="bg-[#111216] border border-white/15 rounded-lg px-2 py-1 font-bold"><option value="auto">Otomatik (Mobil/Yatay)</option><option value="joystick">Daima Joystick</option><option value="keyboard">Klavye + Fare</option></select></div>
+          <div class="flex items-center justify-between"><span class="font-bold">Kamera Modu</span><select id="ingame-cammode" class="bg-[#111216] border border-white/15 rounded-lg px-2 py-1 font-bold"><option value="classic">Klasik</option><option value="follow">Takip (Follow)</option></select></div>
+          <div class="space-y-1"><div class="flex justify-between font-bold"><span>Kamera Hassasiyeti</span><span id="ingame-sens-val" class="text-sky-400">1.0x</span></div><input id="ingame-sens" type="range" min="0.2" max="2.5" step="0.1" value="1.0" class="w-full accent-sky-400" /></div>
+          <div class="flex items-center justify-between"><span class="font-bold">Kamerayı Ters Çevir</span><input id="ingame-inverty" type="checkbox" class="w-4 h-4 accent-sky-500" /></div>
+          <div class="flex items-center justify-between"><span class="font-bold">Shift Lock</span><input id="ingame-shiftlock" type="checkbox" class="w-4 h-4 accent-sky-500" /></div>
+          <div class="space-y-1"><div class="flex justify-between font-bold"><span>Grafik Kalitesi</span><span id="ingame-gfx-val" class="text-emerald-400">5 / 10</span></div><input id="ingame-gfx" type="range" min="1" max="10" step="1" value="5" class="w-full accent-emerald-400" /></div>
+          <div class="space-y-1"><div class="flex justify-between font-bold"><span>Ses Seviyesi</span><span id="ingame-vol-val" class="text-amber-300">80%</span></div><input id="ingame-vol" type="range" min="0" max="100" step="10" value="80" class="w-full accent-amber-400" /></div>
+          <div class="flex items-center justify-between"><span class="font-bold">Performans (FPS)</span><input id="ingame-perf" type="checkbox" class="w-4 h-4 accent-sky-500" /></div>
+          <div class="flex items-center justify-between pt-1"><span class="font-bold">Tam Ekran</span><button type="button" id="btn-fullscreen-ingame" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 font-bold">Aç/Kapat</button></div>
+        </div>
+
+        <div class="space-y-2"><label class="text-xs font-semibold text-white/75">Sunucu Seç</label><div id="server-list" class="space-y-1.5"></div></div>
+
+        <div class="pt-2 flex flex-wrap gap-2 justify-between items-center border-t border-white/10">
+          <button type="button" id="btn-back-mainmenu" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold">Ana Menüye Dön</button>
+          <div class="flex gap-2">
+            <button type="button" id="btn-reset-run" class="px-3.5 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 text-xs font-bold border border-rose-500/30">Sıfırla</button>
+            <button type="button" id="btn-resume" class="px-5 py-2 rounded-xl rbx-play-btn text-white text-xs font-extrabold">Devam Et</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Banner -->
+  <div id="toast-banner" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-50 rbx-glass px-4 py-2 rounded-xl text-sm font-bold text-white shadow-2xl toast-anim pointer-events-none"></div>
+
+  <script>
+    window.addEventListener('load', () => {
+      // --- Audio Synthesizer ---
+      let audioCtx = null, masterVolume = 0.8;
+      function ensureAudio() {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+      }
+      function playTone(freq, dur, type = 'sine', vol = 0.1, slideTo = null) {
+        if (masterVolume <= 0 || !audioCtx) return;
+        const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+        osc.type = type; osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, audioCtx.currentTime + dur);
+        gain.gain.setValueAtTime(vol * masterVolume, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(); osc.stop(audioCtx.currentTime + dur);
+      }
+      const sfx = {
+        jump: () => playTone(260, 0.13, 'triangle', 0.12, 520),
+        coil: () => playTone(400, 0.16, 'sine', 0.11, 900),
+        cola: () => { playTone(320, 0.1, 'sine', 0.11, 620); setTimeout(() => playTone(520, 0.14, 'triangle', 0.1, 820), 90); },
+        sword: () => playTone(600, 0.1, 'sawtooth', 0.09, 180),
+        coin: () => { playTone(880, 0.08, 'sine', 0.1); setTimeout(() => playTone(1320, 0.11, 'sine', 0.1), 55); },
+        checkpoint: () => { playTone(523, 0.09, 'triangle', 0.12); setTimeout(() => playTone(659, 0.09, 'triangle', 0.12), 75); setTimeout(() => playTone(784, 0.16, 'triangle', 0.12), 150); },
+        hurt: () => playTone(220, 0.2, 'sawtooth', 0.1, 80),
+        win: () => { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => playTone(f, 0.18, 'triangle', 0.13), i * 100)); }
+      };
+
+      // --- Data & State ---
+      const GAMES = [
+        { id: 'mega-obby', title: 'Mega Parkur Obby', desc: '10 Aşamalı Klasik Parkur', sky: 0x6ec6ff, gradient: 'from-sky-500 to-blue-700', players: '1.4B', rating: '94%', serverId: 'tr-ist' },
+        { id: 'lava-escape', title: 'Lavdan Kaçış Pro', desc: 'Yüksek Hızlı Lav Parkuru', sky: 0xff8a65, gradient: 'from-orange-500 to-rose-700', players: '820', rating: '91%', serverId: 'tr-ank' },
+        { id: 'sky-tower', title: 'Gökyüzü Kulesi', desc: 'Bulutların Üstünde Zıpla', sky: 0x818cf8, gradient: 'from-indigo-500 to-purple-700', players: '610', rating: '89%', serverId: 'eu-fra' }
+      ];
+      // --- Firebase Yapılandırması (Kendi Firebase bilgilerini buraya ekleyebilirsin) ---
+      const FIREBASE_CONFIG = {
+        apiKey: "AIzaSyD6OtGCchBvJztkE5IzNIzXJkJF5Extyrc",
+        authDomain: "roges-c2ba1.firebaseapp.com",
+        projectId: "roges-c2ba1",
+        storageBucket: "roges-c2ba1.firebasestorage.app",
+        messagingSenderId: "401706339898",
+        appId: "1:401706339898:web:a8cf3b7f04f52bc63b6f03",
+        measurementId: "G-HRTE46B5YT"
+      };
+      let fbDb = null, fbAuth = null;
+      try {
+        if (FIREBASE_CONFIG.apiKey && typeof firebase !== 'undefined') {
+          if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+          fbDb = firebase.firestore();
+          if (firebase.auth) fbAuth = firebase.auth();
+          document.getElementById('firebase-status-badge').textContent = 'Firebase Bağlantısı: Aktif';
+        }
+      } catch (e) {}
+
+      const SERVERS = [
+        { id: 'tr-ist', name: 'TR-İstanbul #104', ping: 24, max: 20 },
+        { id: 'eu-fra', name: 'EU-Frankfurt #208', ping: 58, max: 20 },
+        { id: 'tr-ank', name: 'TR-Ankara #042', ping: 31, max: 20 }
+      ];
+
+      let currentServer = SERVERS[0];
+      let playerName = 'Bacon_Oyuncu';
+      let playerGender = 'Belirtmek İstemiyorum';
+      let avatarConfig = { hair: 'bacon', face: 'smile', skin: '#f3c99f', jacket: '#2d3138', pants: '#1e293b' };
+      let friends = new Set();
+      let realOnlinePlayers = []; // Real players from server
+      let inGame = false, activeTab = 'home';
+      let currentStage = 1, maxStageInWorld = 10, coins = 0;
+      let checkpointPos = new THREE.Vector3(0, 2.5, 0);
+      let wonCourse = false;
+
+      let camSensitivity = 1.0, invertCamY = false, camMode = 'classic', shiftLock = false, movementMode = 'auto';
+      let customWalkSpeed = 10.5, customJumpPower = 14.4;
+      let activeGear = null, colaBoostTimer = 0, swordSwingTimer = 0, emoteTimer = 0;
+
+      // --- Toast ---
+      let toastTimer = null;
+      function showToast(msg, colorClass = 'text-white') {
+        const el = document.getElementById('toast-banner');
+        el.textContent = msg;
+        el.className = `fixed top-16 left-1/2 -translate-x-1/2 z-50 rbx-glass px-4 py-2 rounded-xl text-sm font-bold shadow-2xl toast-anim pointer-events-none ${colorClass}`;
+        el.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.add('hidden'), 2200);
+      }
+
+      // --- Tabs ---
+      function switchMenuTab(tabName) {
+        activeTab = tabName;
+        document.querySelectorAll('.tab-section').forEach(s => s.classList.add('hidden'));
+        document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+        document.querySelectorAll('.nav-tab').forEach(b => {
+          const active = b.dataset.tab === tabName;
+          b.className = `nav-tab flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold ${active ? 'bg-white/10 text-white' : (b.dataset.tab === 'studio' ? 'text-sky-400 hover:bg-sky-500/10' : 'text-white/65 hover:bg-white/5 hover:text-white')}`;
+        });
+        document.querySelectorAll('.nav-tab-m').forEach(b => {
+          const active = b.dataset.tab === tabName;
+          b.className = `nav-tab-m text-[11px] font-semibold ${active ? 'text-white' : (b.dataset.tab === 'studio' ? 'text-sky-400' : 'text-white/55')}`;
+        });
+        if (tabName === 'studio') { resizeStudioViewport(); renderStudioViewport(); }
+        if (tabName === 'avatar') { resizeAvatarViewport(); renderAvatarPreview(); }
+      }
+      document.querySelectorAll('.nav-tab, .nav-tab-m').forEach(btn => btn.addEventListener('click', () => switchMenuTab(btn.dataset.tab)));
+      document.getElementById('btn-goto-friends').addEventListener('click', () => switchMenuTab('friends'));
+      document.getElementById('btn-goto-studio').addEventListener('click', () => switchMenuTab('studio'));
+      document.getElementById('btn-menu-profile').addEventListener('click', () => switchMenuTab('avatar'));
+
+      // --- Friends & Games UI ---
+      function toggleFriend(targetName) {
+        if (friends.has(targetName)) { friends.delete(targetName); showToast(`${targetName} arkadaşlıktan çıkarıldı.`, 'text-white/80'); }
+        else { friends.add(targetName); showToast(`${targetName} arkadaş eklendi!`, 'text-emerald-300'); }
+        saveCurrentUserProfile();
+        renderFriendsUI(); renderLeaderboard();
+      }
+      function renderFriendsUI() {
+        document.getElementById('friends-badge').textContent = friends.size;
+        document.getElementById('home-friends-count').textContent = friends.size;
+        const strip = document.getElementById('home-friends-strip');
+        strip.innerHTML = friends.size === 0 ? `<div class="text-xs text-white/50 py-2">Henüz arkadaş eklemedin.</div>` : Array.from(friends).map(name => {
+          const isOnline = realOnlinePlayers.some(p => p.name === name);
+          return `<div class="shrink-0 w-28 rbx-card rounded-xl p-2.5 flex flex-col items-center text-center gap-1.5">
+            <div class="relative w-10 h-10 rounded-full bg-sky-500/25 border border-sky-400/40 flex items-center justify-center font-extrabold text-sm">${name[0].toUpperCase()}<span class="w-2.5 h-2.5 rounded-full ${isOnline ? 'bg-emerald-400' : 'bg-slate-500'} border-2 border-[#1d1f24] absolute bottom-0 right-0"></span></div>
+            <div class="text-[11px] font-bold truncate w-full">${name}</div>
+            <button type="button" data-join-server="${currentServer.id}" class="join-friend-btn w-full py-1 rounded-lg rbx-play-btn text-[10px] font-bold text-white">${isOnline ? 'Katıl' : 'Oyna'}</button>
+          </div>`;
+        }).join('');
+
+        const addedList = document.getElementById('friends-added-list');
+        addedList.innerHTML = friends.size === 0 ? `<div class="text-xs text-white/50">Henüz ekli arkadaş yok.</div>` : Array.from(friends).map(name => {
+          const isOnline = realOnlinePlayers.some(p => p.name === name);
+          return `<div class="rbx-card rounded-xl p-3 flex items-center justify-between gap-2">
+            <div class="min-w-0"><div class="text-xs font-bold truncate">${name}</div><div class="text-[11px] ${isOnline ? 'text-emerald-400' : 'text-white/45'} truncate">${isOnline ? 'Çevrimiçi' : 'Çevrimdışı'}</div></div>
+            <div class="flex gap-1.5 shrink-0"><button type="button" data-toggle-friend="${name}" class="friend-toggle-btn px-2 py-1 rounded-lg bg-white/10 hover:bg-rose-500/30 text-[11px]">Çıkar</button></div>
+          </div>`;
+        }).join('');
+
+        const query = document.getElementById('menu-search').value.trim().toLowerCase();
+        const suggested = realOnlinePlayers.filter(x => x.name !== playerName && !friends.has(x.name) && (!query || x.name.toLowerCase().includes(query)));
+        document.getElementById('friends-discover-list').innerHTML = suggested.length === 0
+          ? `<div class="text-xs text-white/45 col-span-full">Şu anda önerilen başka gerçek oyuncu yok.</div>`
+          : suggested.map(x => `<div class="rbx-card rounded-xl p-3 flex items-center justify-between gap-2">
+            <div class="min-w-0"><div class="text-xs font-bold truncate">${x.name}</div><div class="text-[11px] text-emerald-400 truncate">Gerçek Oyuncu • Çevrimiçi</div></div>
+            <button type="button" data-toggle-friend="${x.name}" class="friend-toggle-btn px-3 py-1 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 text-[11px] font-bold shrink-0">+ Ekle</button>
+          </div>`).join('');
+
+        document.querySelectorAll('.friend-toggle-btn').forEach(b => b.addEventListener('click', () => toggleFriend(b.dataset.toggleFriend)));
+        document.querySelectorAll('.join-friend-btn').forEach(b => b.addEventListener('click', () => launchGame(GAMES[0], b.dataset.joinServer, false)));
+      }
+
+      function renderGamesGrid() {
+        const query = document.getElementById('menu-search').value.trim().toLowerCase();
+        const html = GAMES.filter(g => !query || g.title.toLowerCase().includes(query)).map(g => `
+          <div class="rbx-card rounded-2xl overflow-hidden flex flex-col">
+            <div class="h-24 bg-gradient-to-br ${g.gradient} p-3 flex flex-col justify-between">
+              <span class="self-start text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-black/35 text-white">${g.rating} Beğeni</span>
+              <span class="text-xs font-bold text-white/90">${g.players} Aktif</span>
+            </div>
+            <div class="p-3.5 flex-1 flex flex-col justify-between gap-3">
+              <div><h3 class="font-extrabold text-sm">${g.title}</h3><p class="text-xs text-white/55 mt-0.5">${g.desc}</p></div>
+              <button type="button" data-game-id="${g.id}" class="play-game-btn w-full py-2 rounded-xl rbx-play-btn text-white font-extrabold text-xs flex items-center justify-center gap-1.5">▶ Oyna</button>
+            </div>
+          </div>`).join('');
+        document.getElementById('home-games-grid').innerHTML = html;
+        document.getElementById('discover-games-grid').innerHTML = html;
+        document.querySelectorAll('.play-game-btn').forEach(btn => btn.addEventListener('click', () => {
+          const game = GAMES.find(x => x.id === btn.dataset.gameId) || GAMES[0];
+          launchGame(game, game.serverId, false);
+        }));
+      }
+      document.getElementById('menu-search').addEventListener('input', () => { renderGamesGrid(); renderFriendsUI(); });
+      document.getElementById('btn-quick-play').addEventListener('click', () => launchGame(GAMES[0], GAMES[0].serverId, false));
+
+      // --- Shared Avatar Builder (Supports Hair, Face, Skin, Jacket, Pants) ---
+      function buildAvatarGroup(cfg) {
+        const group = new THREE.Group();
+        const skinMat = new THREE.MeshLambertMaterial({ color: cfg.skin });
+        const jacketMat = new THREE.MeshLambertMaterial({ color: cfg.jacket });
+        const shirtMat = new THREE.MeshLambertMaterial({ color: 0x2563eb });
+        const pantsMat = new THREE.MeshLambertMaterial({ color: cfg.pants });
+        const hairMat = new THREE.MeshLambertMaterial({ color: 0x6f4324 });
+        const hairDarkMat = new THREE.MeshLambertMaterial({ color: 0x563218 });
+
+        const head = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.92, 0.92), skinMat);
+        head.position.y = 2.66; group.add(head);
+
+        // Face
+        const faceMat = new THREE.MeshBasicMaterial({ color: 0x111827 });
+        if (cfg.face === 'cool') {
+          const glass = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.22, 0.06), faceMat);
+          glass.position.set(0, 2.74, -0.46);
+          const grin = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.06, 0.04), faceMat);
+          grin.position.set(0, 2.45, -0.46);
+          group.add(glass, grin);
+        } else if (cfg.face === 'wow') {
+          const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.18, 0.04), faceMat); eyeL.position.set(-0.18, 2.74, -0.46);
+          const eyeR = eyeL.clone(); eyeR.position.x = 0.18;
+          const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.04), faceMat); mouth.position.set(0, 2.44, -0.46);
+          group.add(eyeL, eyeR, mouth);
+        } else {
+          const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.16, 0.04), faceMat); eyeL.position.set(-0.18, 2.72, -0.46);
+          const eyeR = eyeL.clone(); eyeR.position.x = 0.18;
+          const smile = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.07, 0.04), faceMat); smile.position.set(0, 2.46, -0.46);
+          group.add(eyeL, eyeR, smile);
+        }
+
+        // Hair
+        if (cfg.hair === 'bacon') {
+          const hairBase = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.34, 1.02), hairMat); hairBase.position.set(0, 3.12, 0.04);
+          const hairBack = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.72, 0.28), hairDarkMat); hairBack.position.set(0, 2.78, 0.44);
+          const spike1 = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.25, 0.95), hairDarkMat); spike1.position.set(-0.32, 3.28, 0.02); spike1.rotation.z = 0.15;
+          const spike2 = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.28, 1.0), hairMat); spike2.position.set(0, 3.32, -0.02);
+          const spike3 = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.25, 0.95), hairDarkMat); spike3.position.set(0.32, 3.28, 0.02); spike3.rotation.z = -0.15;
+          const sideL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.5, 0.6), hairMat); sideL.position.set(-0.48, 2.86, 0.15);
+          const sideR = sideL.clone(); sideR.position.x = 0.48;
+          group.add(hairBase, hairBack, spike1, spike2, spike3, sideL, sideR);
+        } else if (cfg.hair === 'spiky') {
+          const cap = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.3, 1.0), new THREE.MeshLambertMaterial({ color: 0x111827 })); cap.position.set(0, 3.15, 0);
+          const top = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.35, 0.45), new THREE.MeshLambertMaterial({ color: 0x1f2937 })); top.position.set(0, 3.38, 0);
+          group.add(cap, top);
+        } else if (cfg.hair === 'cap') {
+          const hat = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.36, 1.04), new THREE.MeshLambertMaterial({ color: 0xdc2626 })); hat.position.set(0, 3.14, 0);
+          const visor = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.1, 0.55), new THREE.MeshLambertMaterial({ color: 0x991b1b })); visor.position.set(0, 2.98, -0.55);
+          group.add(hat, visor);
+        }
+
+        const torso = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.3, 0.7), jacketMat); torso.position.y = 1.55;
+        const innerShirt = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.28, 0.73), shirtMat); innerShirt.position.y = 1.55;
+        group.add(torso, innerShirt);
+
+        const armGeo = new THREE.BoxGeometry(0.55, 1.25, 0.55);
+        const armL = new THREE.Mesh(armGeo, jacketMat); armL.position.set(-0.95, 1.55, 0);
+        const armR = new THREE.Mesh(armGeo, jacketMat); armR.position.set(0.95, 1.55, 0);
+        group.add(armL, armR);
+
+        const legGeo = new THREE.BoxGeometry(0.6, 1.1, 0.6);
+        const legL = new THREE.Mesh(legGeo, pantsMat); legL.position.set(-0.34, 0.55, 0);
+        const legR = new THREE.Mesh(legGeo, pantsMat); legR.position.set(0.34, 0.55, 0);
+        group.add(legL, legR);
+
+        const gearRedCoil = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.08, 8, 14), new THREE.MeshBasicMaterial({ color: 0xef4444 })); gearRedCoil.rotation.x = Math.PI / 2; gearRedCoil.position.set(0.95, 1.2, 0); gearRedCoil.visible = false;
+        const gearBlueCoil = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.08, 8, 14), new THREE.MeshBasicMaterial({ color: 0x38bdf8 })); gearBlueCoil.rotation.x = Math.PI / 2; gearBlueCoil.position.set(0.95, 1.2, 0); gearBlueCoil.visible = false;
+        const gearCola = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.45, 10), new THREE.MeshBasicMaterial({ color: 0xd97706 })); gearCola.position.set(0.95, 1.0, -0.45); gearCola.visible = false;
+        const gearSword = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.14, 1.7), new THREE.MeshBasicMaterial({ color: 0xe2e8f0 })); gearSword.position.set(0.95, 1.1, -0.95); gearSword.visible = false;
+        group.add(gearRedCoil, gearBlueCoil, gearCola, gearSword);
+
+        return { group, armL, armR, legL, legR, gears: { speed: gearRedCoil, gravity: gearBlueCoil, cola: gearCola, sword: gearSword } };
+      }
+
+      // --- Avatar 3D Preview Canvas ---
+      const avCanvas = document.getElementById('avatar-canvas');
+      const avRenderer = new THREE.WebGLRenderer({ canvas: avCanvas, antialias: true, alpha: true });
+      avRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+      const avScene = new THREE.Scene();
+      avScene.add(new THREE.HemisphereLight(0xffffff, 0x334155, 1.0));
+      const avDir = new THREE.DirectionalLight(0xffffff, 0.7); avDir.position.set(4, 8, 6); avScene.add(avDir);
+      const avCamera = new THREE.PerspectiveCamera(45, 1, 0.1, 50);
+      avCamera.position.set(0, 2.2, 5.5);
+      avCamera.lookAt(0, 1.7, 0);
+
+      let avPreviewGroup = null;
+      let avRotY = Math.PI;
+      let avDragging = false, avLastX = 0;
+
+      function rebuildAvatars() {
+        if (avPreviewGroup) avScene.remove(avPreviewGroup);
+        const av = buildAvatarGroup(avatarConfig);
+        avPreviewGroup = av.group;
+        avPreviewGroup.rotation.y = avRotY;
+        avScene.add(avPreviewGroup);
+        renderAvatarPreview();
+
+        // Also rebuild in-game player
+        const oldPos = player.group.position.clone();
+        const oldRot = player.group.rotation.y;
+        scene.remove(player.group);
+        player = buildAvatarGroup(avatarConfig);
+        player.group.position.copy(oldPos);
+        player.group.rotation.y = oldRot;
+        scene.add(player.group);
+        if (activeGear) Object.keys(player.gears).forEach(k => { player.gears[k].visible = (k === activeGear); });
+        if (typeof micHeadSprite !== 'undefined') player.group.add(micHeadSprite);
+      }
+
+      function resizeAvatarViewport() {
+        const parent = avCanvas.parentElement;
+        if (!parent || parent.clientWidth === 0) return;
+        avRenderer.setSize(parent.clientWidth, parent.clientHeight);
+        avCamera.aspect = parent.clientWidth / parent.clientHeight;
+        avCamera.updateProjectionMatrix();
+      }
+      function renderAvatarPreview() {
+        if (activeTab !== 'avatar') return;
+        avRenderer.render(avScene, avCamera);
+      }
+
+      avCanvas.addEventListener('pointerdown', (e) => { avDragging = true; avLastX = e.clientX; });
+      window.addEventListener('pointermove', (e) => {
+        if (!avDragging) return;
+        avRotY += (e.clientX - avLastX) * 0.015;
+        avLastX = e.clientX;
+        if (avPreviewGroup) avPreviewGroup.rotation.y = avRotY;
+        renderAvatarPreview();
+      });
+      window.addEventListener('pointerup', () => { avDragging = false; });
+
+      // Avatar Editor Controls
+      document.querySelectorAll('.hair-opt').forEach(b => b.addEventListener('click', () => {
+        avatarConfig.hair = b.dataset.hair;
+        document.querySelectorAll('.hair-opt').forEach(x => { x.className = `hair-opt px-2.5 py-2 rounded-xl font-bold ${x === b ? 'bg-sky-500/25 border border-sky-400' : 'bg-[#111216] border border-white/15'}`; });
+        rebuildAvatars();
+      }));
+      document.querySelectorAll('.face-opt').forEach(b => b.addEventListener('click', () => {
+        avatarConfig.face = b.dataset.face;
+        document.querySelectorAll('.face-opt').forEach(x => { x.className = `face-opt px-2.5 py-2 rounded-xl font-bold ${x === b ? 'bg-sky-500/25 border border-sky-400' : 'bg-[#111216] border border-white/15'}`; });
+        rebuildAvatars();
+      }));
+      document.querySelectorAll('.skin-swatch').forEach(b => b.addEventListener('click', () => {
+        avatarConfig.skin = b.dataset.skin;
+        document.querySelectorAll('.skin-swatch').forEach(x => x.classList.toggle('ring-2', x === b));
+        document.querySelectorAll('.skin-swatch').forEach(x => x.classList.toggle('ring-white', x === b));
+        rebuildAvatars();
+      }));
+      document.querySelectorAll('.color-swatch').forEach(b => b.addEventListener('click', () => {
+        avatarConfig.jacket = b.dataset.color;
+        document.querySelectorAll('.color-swatch').forEach(x => x.classList.toggle('ring-2', x === b));
+        document.querySelectorAll('.color-swatch').forEach(x => x.classList.toggle('ring-white', x === b));
+        rebuildAvatars();
+      }));
+      document.querySelectorAll('.pants-swatch').forEach(b => b.addEventListener('click', () => {
+        avatarConfig.pants = b.dataset.pants;
+        document.querySelectorAll('.pants-swatch').forEach(x => x.classList.toggle('ring-2', x === b));
+        document.querySelectorAll('.pants-swatch').forEach(x => x.classList.toggle('ring-white', x === b));
+        rebuildAvatars();
+      }));
+
+      // --- Studio 3D Viewport ---
+      const stCanvas = document.getElementById('studio-canvas');
+      const stRenderer = new THREE.WebGLRenderer({ canvas: stCanvas, antialias: true });
+      stRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.3));
+      const stScene = new THREE.Scene();
+      stScene.background = new THREE.Color(0x0b101b);
+      stScene.add(new THREE.HemisphereLight(0xffffff, 0x334155, 0.9));
+      const stDir = new THREE.DirectionalLight(0xffffff, 0.7); stDir.position.set(15, 25, 15); stScene.add(stDir);
+      stScene.add(new THREE.GridHelper(60, 30, 0x334155, 0x1e293b));
+      const stCamera = new THREE.PerspectiveCamera(55, 1, 0.1, 200);
+      let stYaw = 0.6, stPitch = 0.45, stDist = 26, stDragging = false, stLast = { x: 0, y: 0 };
+      let stMeshes = [];
+
+      let studioParts = [
+        { id: 1, name: 'Başlangıç Zemini', type: 'solid', x: 0, y: 0, z: 0, w: 12, h: 2, d: 12, color: '#334155' },
+        { id: 2, name: 'Mavi Blok', type: 'solid', x: 0, y: 1, z: -9, w: 4, h: 1.5, d: 4, color: '#3b82f6' }
+      ];
+      let selectedPartId = 2, nextPartId = 3;
+
+      function resizeStudioViewport() {
+        const parent = stCanvas.parentElement;
+        if (!parent || parent.clientWidth === 0) return;
+        stRenderer.setSize(parent.clientWidth, parent.clientHeight);
+        stCamera.aspect = parent.clientWidth / parent.clientHeight;
+        stCamera.updateProjectionMatrix();
+      }
+
+      function renderStudioViewport() {
+        if (activeTab !== 'studio') return;
+        stMeshes.forEach(m => stScene.remove(m));
+        stMeshes = [];
+        studioParts.forEach(p => {
+          const mesh = new THREE.Mesh(new THREE.BoxGeometry(p.w, p.h, p.d), new THREE.MeshLambertMaterial({ color: p.color }));
+          mesh.position.set(p.x, p.y, p.z);
+          stScene.add(mesh);
+          stMeshes.push(mesh);
+          if (p.id === selectedPartId) {
+            const wire = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(p.w + 0.15, p.h + 0.15, p.d + 0.15)), new THREE.LineBasicMaterial({ color: 0x38bdf8 }));
+            wire.position.set(p.x, p.y, p.z);
+            stScene.add(wire);
+            stMeshes.push(wire);
+            document.getElementById('studio-selected-hud').textContent = `Seçili: ${p.name} (${p.x}, ${p.y}, ${p.z})`;
+          }
+        });
+        stCamera.position.set(Math.sin(stYaw) * Math.cos(stPitch) * stDist, Math.sin(stPitch) * stDist + 4, Math.cos(stYaw) * Math.cos(stPitch) * stDist - 6);
+        stCamera.lookAt(0, 1, -6);
+        stRenderer.render(stScene, stCamera);
+      }
+
+      stCanvas.addEventListener('pointerdown', (e) => { stDragging = true; stLast = { x: e.clientX, y: e.clientY }; });
+      window.addEventListener('pointermove', (e) => {
+        if (!stDragging) return;
+        stYaw -= (e.clientX - stLast.x) * 0.01;
+        stPitch = Math.max(0.1, Math.min(1.3, stPitch + (e.clientY - stLast.y) * 0.01));
+        stLast = { x: e.clientX, y: e.clientY };
+        renderStudioViewport();
+      });
+      window.addEventListener('pointerup', () => { stDragging = false; });
+
+      function renderStudioParts() {
+        document.getElementById('studio-part-count').textContent = `${studioParts.length}`;
+        const list = document.getElementById('studio-parts-list');
+        list.innerHTML = studioParts.map(p => `
+          <div data-part-id="${p.id}" class="studio-part-row flex items-center justify-between px-2 py-1 rounded cursor-pointer text-[11px] ${p.id === selectedPartId ? 'bg-sky-500/25 border border-sky-400/50 text-white font-bold' : 'bg-white/5 text-white/80 hover:bg-white/10'}">
+            <span class="flex items-center gap-1.5 truncate"><span class="w-2.5 h-2.5 rounded-sm inline-block shrink-0" style="background:${p.color}"></span><span class="truncate">${p.name}</span></span>
+            <button type="button" data-del-part="${p.id}" class="studio-del-btn text-rose-400 hover:text-rose-300 px-1 font-bold">✕</button>
+          </div>`).join('');
+        list.querySelectorAll('.studio-part-row').forEach(r => r.addEventListener('click', () => { selectedPartId = parseInt(r.dataset.partId, 10); syncStudioProps(); renderStudioParts(); renderStudioViewport(); }));
+        list.querySelectorAll('.studio-del-btn').forEach(b => b.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const id = parseInt(b.dataset.delPart, 10);
+          studioParts = studioParts.filter(x => x.id !== id);
+          if (selectedPartId === id) selectedPartId = studioParts[0]?.id || null;
+          syncStudioProps(); renderStudioParts(); renderStudioViewport();
+        }));
+      }
+      function syncStudioProps() {
+        const p = studioParts.find(x => x.id === selectedPartId);
+        if (!p) return;
+        document.getElementById('prop-x').value = p.x; document.getElementById('prop-y').value = p.y; document.getElementById('prop-z').value = p.z;
+        document.getElementById('prop-w').value = p.w; document.getElementById('prop-h').value = p.h; document.getElementById('prop-d').value = p.d;
+        document.getElementById('prop-color').value = p.color;
+      }
+      ['prop-x', 'prop-y', 'prop-z', 'prop-w', 'prop-h', 'prop-d', 'prop-color'].forEach(id => document.getElementById(id).addEventListener('input', () => {
+        const p = studioParts.find(x => x.id === selectedPartId); if (!p) return;
+        p.x = parseFloat(document.getElementById('prop-x').value) || 0; p.y = parseFloat(document.getElementById('prop-y').value) || 0; p.z = parseFloat(document.getElementById('prop-z').value) || 0;
+        p.w = Math.max(0.5, parseFloat(document.getElementById('prop-w').value) || 1); p.h = Math.max(0.3, parseFloat(document.getElementById('prop-h').value) || 1); p.d = Math.max(0.5, parseFloat(document.getElementById('prop-d').value) || 1);
+        p.color = document.getElementById('prop-color').value;
+        renderStudioParts(); renderStudioViewport();
+      }));
+      document.querySelectorAll('.studio-add-btn').forEach(btn => btn.addEventListener('click', () => {
+        const type = btn.dataset.addType, colors = { solid: '#3b82f6', lava: '#ef4444', bounce: '#84cc16', checkpoint: '#38bdf8', finish: '#fbbf24' }, names = { solid: 'Part', lava: 'Lav', bounce: 'Zıplama', checkpoint: 'Kontrol', finish: 'Bitiş' };
+        const lastZ = studioParts.length ? studioParts[studioParts.length - 1].z : 0;
+        const np = { id: nextPartId++, name: `${names[type]} #${nextPartId - 1}`, type, x: 0, y: 1, z: lastZ - 7, w: 4, h: 1.5, d: 4, color: colors[type] };
+        studioParts.push(np); selectedPartId = np.id; syncStudioProps(); renderStudioParts(); renderStudioViewport();
+      }));
+      document.getElementById('btn-studio-clear').addEventListener('click', () => {
+        studioParts = [{ id: 1, name: 'Başlangıç Zemini', type: 'solid', x: 0, y: 0, z: 0, w: 12, h: 2, d: 12, color: '#334155' }];
+        selectedPartId = 1; syncStudioProps(); renderStudioParts(); renderStudioViewport();
+      });
+
+      function runStudioScript(buildIntoWorld = false) {
+        const out = document.getElementById('studio-output'), logs = [], scriptBlocks = [], playerApi = { WalkSpeed: 10.5, JumpPower: 14.4 };
+        const spawnBlock = (x, y, z, w = 4, h = 1.5, d = 4, color = '#38bdf8', type = 'solid') => scriptBlocks.push({ x, y, z, w, h, d, color, type });
+        const print = (...args) => logs.push('> ' + args.join(' '));
+        try {
+          new Function('player', 'spawnBlock', 'print', document.getElementById('studio-code').value)(playerApi, spawnBlock, print);
+          customWalkSpeed = Number(playerApi.WalkSpeed) || 10.5;
+          customJumpPower = Number(playerApi.JumpPower) || 14.4;
+          if (buildIntoWorld) {
+            let stg = 2;
+            scriptBlocks.forEach(b => addBlock(b.x, b.y, b.z, b.w, b.h, b.d, new THREE.Color(b.color).getHex(), b.type, b.type === 'checkpoint' || b.type === 'finish' ? stg++ : 0));
+            maxStageInWorld = Math.max(2, stg - 1);
+          }
+          out.textContent = logs.length ? logs.join('\n') : `Çalıştı! (Hız: ${customWalkSpeed}, Zıplama: ${customJumpPower})`;
+          out.className = 'h-24 overflow-y-auto scroll-thin bg-[#0d0f13] border border-emerald-500/30 rounded-lg p-2 font-mono text-[11px] text-emerald-300';
+        } catch (err) {
+          out.textContent = 'Hata: ' + err.message;
+          out.className = 'h-24 overflow-y-auto scroll-thin bg-[#0d0f13] border border-rose-500/40 rounded-lg p-2 font-mono text-[11px] text-rose-300';
+        }
+      }
+      document.getElementById('btn-run-script').addEventListener('click', () => runStudioScript(false));
+      document.getElementById('btn-studio-play').addEventListener('click', () => launchGame({ id: 'custom-studio', title: 'Özel Stüdyo Oyunun', sky: 0x6ec6ff }, 'tr-ist', true));
+
+      // --- Main 3D Game Scene ---
+      const canvas = document.getElementById('game-canvas');
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.15));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = false;
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x6ec6ff);
+      scene.fog = new THREE.FogExp2(0x6ec6ff, 0.004);
+      const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 320);
+
+      scene.add(new THREE.HemisphereLight(0xffffff, 0x3b4d63, 0.88));
+      const dirLight = new THREE.DirectionalLight(0xfffbeb, 0.72); dirLight.position.set(35, 70, 30); scene.add(dirLight);
+      const cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8 });
+      for (let i = 0; i < 12; i++) {
+        const cloud = new THREE.Mesh(new THREE.BoxGeometry(12, 2.2, 7), cloudMat);
+        cloud.position.set((Math.random() - 0.5) * 160, 28 + Math.random() * 14, -20 - Math.random() * 200);
+        scene.add(cloud);
+      }
+
+      let platforms = [], coinItems = [];
+      function clearWorld() { platforms.forEach(p => scene.remove(p.mesh)); coinItems.forEach(c => scene.remove(c.mesh)); platforms = []; coinItems = []; }
+      function addBlock(x, y, z, w, h, d, color, type = 'solid', stage = 0, extra = {}) {
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), type === 'lava' ? new THREE.MeshBasicMaterial({ color: 0xef4444 }) : new THREE.MeshLambertMaterial({ color }));
+        mesh.position.set(x, y, z); scene.add(mesh);
+        const box = new THREE.Box3(new THREE.Vector3(x - w / 2, y - h / 2, z - d / 2), new THREE.Vector3(x + w / 2, y + h / 2, z + d / 2));
+        const entry = { mesh, box, w, h, d, type, stage, originPos: new THREE.Vector3(x, y, z), ...extra };
+        platforms.push(entry); return entry;
+      }
+      function addCoin(x, y, z) {
+        const geo = new THREE.CylinderGeometry(0.65, 0.65, 0.22, 10); geo.rotateX(Math.PI / 2);
+        const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xfbbf24 }));
+        mesh.position.set(x, y, z); scene.add(mesh);
+        coinItems.push({ mesh, collected: false, baseY: y });
+      }
+      function buildDefaultObby() {
+        clearWorld(); maxStageInWorld = 10;
+        addBlock(0, 0, 0, 14, 2, 14, 0x334155, 'solid', 1); addBlock(0, 1.15, 0, 4, 0.3, 4, 0x38bdf8, 'checkpoint', 1);
+        addCoin(-3.5, 2.5, -3); addCoin(3.5, 2.5, -3);
+        addBlock(0, 0.5, -11, 4, 1.5, 4, 0xef4444, 'solid', 2); addBlock(0, 1.0, -18, 4, 1.5, 4, 0xf97316, 'solid', 2); addCoin(0, 2.8, -18);
+        addBlock(0, 1.5, -25, 4, 1.5, 4, 0xeab308, 'solid', 2); addBlock(0, 2.0, -33, 7, 1.5, 7, 0x22c55e, 'checkpoint', 2);
+        addBlock(0, 2.0, -45, 6, 1.5, 14, 0x475569, 'solid', 3); addBlock(0, 2.85, -42, 6, 0.4, 1.6, 0xef4444, 'lava', 3); addBlock(0, 2.85, -48, 6, 0.4, 1.6, 0xef4444, 'lava', 3);
+        addCoin(0, 4.2, -45); addBlock(0, 2.2, -57, 7, 1.5, 7, 0x38bdf8, 'checkpoint', 3);
+        addBlock(0, 2.5, -67, 4.5, 1.2, 4.5, 0xa855f7, 'moving', 4, { moveAxis: 'x', moveAmp: 5.5, moveSpeed: 1.7 }); addCoin(0, 4.2, -67);
+        addBlock(0, 3.0, -76, 4.5, 1.2, 4.5, 0xec4899, 'moving', 4, { moveAxis: 'x', moveAmp: -5.5, moveSpeed: 2.0 }); addBlock(0, 3.2, -86, 7, 1.5, 7, 0x22c55e, 'checkpoint', 4);
+        addBlock(-3, 4.0, -95, 3.5, 1.2, 3.5, 0x06b6d4, 'solid', 5); addBlock(2, 5.2, -101, 3.5, 1.2, 3.5, 0x3b82f6, 'solid', 5); addCoin(2, 7.0, -101);
+        addBlock(0, 5.5, -109, 5, 1.2, 5, 0x84cc16, 'bounce', 5); addBlock(0, 10.5, -120, 8, 1.5, 8, 0x38bdf8, 'checkpoint', 5);
+        addBlock(0, 10.5, -130, 1.8, 1.2, 10, 0xf59e0b, 'solid', 6); addCoin(0, 12.2, -130); addBlock(3.5, 10.5, -138, 1.8, 1.2, 8, 0xf59e0b, 'solid', 6);
+        addBlock(0, 10.5, -147, 7, 1.5, 7, 0x22c55e, 'checkpoint', 6);
+        addBlock(0, 10.5, -160, 9, 1.5, 16, 0x334155, 'solid', 7); addBlock(-2.5, 11.35, -156, 3.2, 0.35, 3.2, 0xef4444, 'lava', 7);
+        addBlock(2.5, 11.35, -160, 3.2, 0.35, 3.2, 0xef4444, 'lava', 7); addBlock(-2.5, 11.35, -164, 3.2, 0.35, 3.2, 0xef4444, 'lava', 7);
+        addCoin(2.5, 12.6, -156); addCoin(-2.5, 12.6, -160); addBlock(0, 10.8, -173, 7, 1.5, 7, 0x38bdf8, 'checkpoint', 7);
+        addBlock(0, 11.5, -183, 4.5, 1.2, 4.5, 0x8b5cf6, 'moving', 8, { moveAxis: 'y', moveAmp: 3.0, moveSpeed: 1.6 });
+        addBlock(0, 14.5, -193, 4.5, 1.2, 4.5, 0xec4899, 'moving', 8, { moveAxis: 'x', moveAmp: 5.0, moveSpeed: 2.2 }); addCoin(0, 16.5, -193);
+        addBlock(0, 14.5, -203, 7, 1.5, 7, 0x22c55e, 'checkpoint', 8);
+        addBlock(0, 14.5, -214, 5, 1.5, 12, 0x1e293b, 'solid', 9); addBlock(0, 15.35, -212, 5, 0.4, 1.4, 0xef4444, 'lava', 9);
+        addBlock(0, 15.35, -217, 5, 0.4, 1.4, 0xef4444, 'lava', 9); addBlock(0, 15.0, -226, 4.5, 1.2, 4.5, 0x84cc16, 'bounce', 9);
+        addBlock(0, 19.5, -236, 7, 1.5, 7, 0x38bdf8, 'checkpoint', 9);
+        addBlock(0, 19.5, -252, 16, 2, 16, 0xfbbf24, 'finish', 10); addCoin(-4, 21.5, -252); addCoin(4, 21.5, -252); addCoin(0, 21.5, -256);
+      }
+
+      let player = buildAvatarGroup(avatarConfig);
+      player.group.position.copy(checkpointPos);
+      scene.add(player.group);
+
+      const blobShadow = new THREE.Mesh(new THREE.CircleGeometry(0.85, 14), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.32 }));
+      blobShadow.rotation.x = -Math.PI / 2; scene.add(blobShadow);
+
+      function createMicSprite() {
+        const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = 'rgba(16, 185, 129, 0.92)';
+        ctx.beginPath(); ctx.arc(64, 64, 46, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 7; ctx.lineCap = 'round';
+        // Mic capsule
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.roundRect(52, 34, 24, 38, 12); ctx.fill();
+        // Mic stand arc
+        ctx.beginPath(); ctx.arc(64, 62, 22, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(64, 84); ctx.lineTo(64, 96); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(50, 96); ctx.lineTo(78, 96); ctx.stroke();
+        const tex = new THREE.CanvasTexture(c);
+        const mat = new THREE.SpriteMaterial({ map: tex, transparent: true });
+        const sp = new THREE.Sprite(mat);
+        sp.scale.set(1.2, 1.2, 1);
+        sp.position.set(0, 4.15, 0);
+        sp.visible = false;
+        return sp;
+      }
+      const micHeadSprite = createMicSprite();
+      player.group.add(micHeadSprite);
+
+      function spawnServerBots() { renderLeaderboard(); }
+
+      function renderLeaderboard() {
+        const list = document.getElementById('leaderboard-list');
+        const others = realOnlinePlayers.filter(p => p.name !== playerName).map(p => ({ name: p.name, stage: p.stage || 1, isMe: false }));
+        const all = [{ name: playerName, stage: currentStage, isMe: true }, ...others].sort((a, b) => b.stage - a.stage);
+        document.getElementById('player-count-label').textContent = all.length;
+        list.innerHTML = all.map(p => {
+          const isFri = friends.has(p.name);
+          return `<div class="flex items-center justify-between gap-1 px-2 py-1 rounded-lg ${p.isMe ? 'bg-sky-500/25 text-sky-200 font-bold' : 'text-white/85'}">
+            <span class="truncate text-[11px]">${p.name}</span>
+            <div class="flex items-center gap-1 shrink-0">
+              ${!p.isMe ? `<button type="button" data-lb-friend="${p.name}" class="lb-add-friend px-1.5 py-0.5 rounded text-[10px] font-bold ${isFri ? 'bg-emerald-500/25 text-emerald-300' : 'bg-white/10 hover:bg-sky-500/40 text-white'}">${isFri ? '✓' : '+'}</button>` : ''}
+              <span class="font-mono text-[11px] px-1.5 py-0.5 rounded bg-black/30">${p.stage}</span>
+            </div>
+          </div>`;
+        }).join('');
+        list.querySelectorAll('.lb-add-friend').forEach(btn => btn.addEventListener('click', (e) => { e.stopPropagation(); toggleFriend(btn.dataset.lbFriend); }));
+      }
+
+      function renderServerList() {
+        const container = document.getElementById('server-list');
+        container.innerHTML = SERVERS.map(s => {
+          const active = s.id === currentServer.id;
+          return `<button type="button" data-server-id="${s.id}" class="server-opt w-full flex items-center justify-between px-3 py-2.5 rounded-xl border text-left text-xs transition ${active ? 'bg-sky-500/20 border-sky-400/60 text-white' : 'bg-black/30 border-white/10 text-white/80 hover:bg-white/10'}">
+            <div><div class="font-bold">${s.name}</div><div class="text-[11px] text-white/55">${active ? realOnlinePlayers.length + 1 : 0}/${s.max} Gerçek Oyuncu</div></div>
+            <div class="flex items-center gap-2"><span class="font-mono text-emerald-400">${s.ping}ms</span><span class="px-2 py-0.5 rounded-md text-[10px] font-bold ${active ? 'bg-sky-500 text-slate-950' : 'bg-white/10 text-white'}">${active ? 'Bağlı' : 'Katıl'}</span></div>
+          </button>`;
+        }).join('');
+        container.querySelectorAll('.server-opt').forEach(btn => btn.addEventListener('click', () => {
+          const target = SERVERS.find(x => x.id === btn.dataset.serverId); if (!target || target.id === currentServer.id) return;
+          currentServer = target; document.getElementById('server-name-label').textContent = currentServer.name;
+          document.getElementById('server-ping-label').textContent = `${currentServer.ping}ms`; document.getElementById('perf-ping').textContent = `${currentServer.ping}ms`;
+          spawnServerBots(); renderServerList(); showToast(`${currentServer.name} sunucusuna geçildi!`, 'text-emerald-300');
+        }));
+      }
+
+      function launchGame(game, serverId, isStudioCustom = false) {
+        ensureAudio();
+        const target = SERVERS.find(x => x.id === serverId) || SERVERS[0]; currentServer = target;
+        scene.background = new THREE.Color(game.sky); scene.fog = new THREE.FogExp2(game.sky, 0.004);
+        currentStage = 1; wonCourse = false; checkpointPos.set(0, 2.5, 0);
+        if (isStudioCustom) {
+          clearWorld(); let stg = 1;
+          studioParts.forEach(p => addBlock(p.x, p.y, p.z, p.w, p.h, p.d, new THREE.Color(p.color).getHex(), p.type, p.type === 'checkpoint' || p.type === 'finish' ? stg++ : 0));
+          maxStageInWorld = Math.max(1, stg - 1); runStudioScript(true);
+        } else { customWalkSpeed = 10.5; customJumpPower = 14.4; buildDefaultObby(); }
+        player.group.position.copy(checkpointPos); velocity.set(0, 0, 0);
+        document.getElementById('server-name-label').textContent = currentServer.name;
+        document.getElementById('server-ping-label').textContent = `${currentServer.ping}ms`;
+        document.getElementById('perf-ping').textContent = `${currentServer.ping}ms`;
+        document.getElementById('main-menu').classList.add('hidden');
+        document.getElementById('game-view').classList.remove('hidden');
+        document.getElementById('menu-modal').classList.add('hidden');
+        inGame = true; updateTouchControlsVisibility(); spawnServerBots(); updateHUD();
+        addChatMessage('Sistem', `${game.title} — ${currentServer.name} sunucusuna bağlanıldı.`, 'text-emerald-400', false);
+        showToast(`${game.title} başlatıldı!`, 'text-emerald-300');
+      }
+
+      // --- Gear / Items ---
+      function equipGear(gearKey) {
+        ensureAudio(); activeGear = (activeGear === gearKey) ? null : gearKey;
+        Object.keys(player.gears).forEach(k => { player.gears[k].visible = (k === activeGear); });
+        document.querySelectorAll('.gear-slot').forEach(slot => {
+          const isAct = slot.dataset.gear === activeGear;
+          slot.classList.toggle('ring-2', isAct); slot.classList.toggle('ring-sky-400', isAct); slot.classList.toggle('bg-sky-500/25', isAct);
+        });
+        const useBtn = document.getElementById('btn-use-gear');
+        if (activeGear === 'cola' || activeGear === 'sword') { useBtn.classList.remove('hidden'); useBtn.textContent = activeGear === 'cola' ? '🥤 İç' : '⚔️ Salla'; }
+        else useBtn.classList.add('hidden');
+        if (activeGear === 'speed' || activeGear === 'gravity') sfx.coil();
+        const labels = { speed: 'Hız Bobini', gravity: 'Yerçekimi Bobini', cola: 'Bloxy Cola', sword: 'Klasik Kılıç' };
+        if (activeGear) showToast(`${labels[activeGear]} kuşanıldı!`, 'text-sky-300');
+      }
+      function useActiveGear() {
+        if (!activeGear) return; ensureAudio();
+        if (activeGear === 'cola') { colaBoostTimer = 6.0; sfx.cola(); showToast('Bloxy Cola içildi! (6 sn)', 'text-amber-300'); }
+        else if (activeGear === 'sword') { swordSwingTimer = 0.3; sfx.sword(); }
+      }
+      document.querySelectorAll('.gear-slot').forEach(slot => slot.addEventListener('click', () => equipGear(slot.dataset.gear)));
+      document.getElementById('btn-use-gear').addEventListener('click', useActiveGear);
+
+      // --- Voice Chat (AnalyserNode live voice icon above head, no chat spam) ---
+      let micActive = false, micStream = null, micAnalyser = null, micDataArray = null, micSourceNode = null;
+      async function toggleMic(e) {
+        if (e) { e.preventDefault(); e.stopPropagation(); }
+        ensureAudio();
+        const iconOff = document.getElementById('icon-mic-off'), iconOn = document.getElementById('icon-mic-on'), label = document.getElementById('mic-label');
+        if (micActive) {
+          micActive = false; micAnalyser = null; micDataArray = null;
+          if (typeof window.stopWebRTCVoice === 'function') window.stopWebRTCVoice();
+          if (micSourceNode) { try { micSourceNode.disconnect(); } catch (e) {} micSourceNode = null; }
+          if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
+          micHeadSprite.visible = false;
+          iconOff.classList.remove('hidden'); iconOn.classList.add('hidden'); label.textContent = 'Mikrofon'; label.classList.remove('text-emerald-400');
+          showToast('Mikrofon kapatıldı.', 'text-white/80'); return;
+        }
+        try {
+          if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('Desteklenmiyor');
+          micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+          if (inGame) { document.getElementById('main-menu').classList.add('hidden'); document.getElementById('game-view').classList.remove('hidden'); }
+          if (audioCtx) {
+            micSourceNode = audioCtx.createMediaStreamSource(micStream);
+            micAnalyser = audioCtx.createAnalyser();
+            micAnalyser.fftSize = 256;
+            micSourceNode.connect(micAnalyser);
+            micDataArray = new Uint8Array(micAnalyser.frequencyBinCount);
+          }
+          micActive = true; iconOff.classList.add('hidden'); iconOn.classList.remove('hidden'); label.textContent = 'Ses Açık'; label.classList.add('text-emerald-400');
+          if (typeof window.startWebRTCVoice === 'function') window.startWebRTCVoice(micStream);
+          showToast('Mikrofon açık! WebRTC ses bağlantısı aktif.', 'text-emerald-300');
+        } catch (err) { showToast('Mikrofon izni verilmedi veya engelli.', 'text-rose-300'); }
+      }
+      document.getElementById('btn-mic-toggle').addEventListener('click', toggleMic);
+
+      // --- Chat ---
+      const chatMessagesEl = document.getElementById('chat-messages');
+      function addChatMessage(sender, text, colorClass = 'text-sky-300', isBot = false) {
+        const div = document.createElement('div');
+        div.innerHTML = `<span class="font-bold ${colorClass}">${sender}${isBot ? ' (bot)' : ''}:</span> <span class="text-white/90"></span>`;
+        div.querySelector('span:last-child').textContent = text;
+        chatMessagesEl.appendChild(div); chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
+      }
+      
+      document.getElementById('chat-form').addEventListener('submit', (e) => {
+        e.preventDefault(); const inp = document.getElementById('chat-input'), txt = inp.value.trim(); if (!txt) return;
+        if (txt === '/e dance' || txt === '/e dans') { emoteTimer = 3.0; showToast('Dans ediliyor!', 'text-amber-300'); }
+        else { addChatMessage(playerName, txt, 'text-sky-300', false); if (typeof window.sendChatSocket === 'function') window.sendChatSocket(txt); }
+        inp.value = ''; inp.blur();
+      });
+      document.getElementById('btn-emote').addEventListener('click', () => { emoteTimer = 3.0; showToast('Dans ediliyor!', 'text-amber-300'); });
+
+      // --- Joystick & Touch Controls (Works in Portrait AND Landscape!) ---
+      function updateTouchControlsVisibility() {
+        const jz = document.getElementById('joystick-zone'), jb = document.getElementById('btn-touch-jump');
+        const isTouchOrSmall = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || (window.innerWidth < 1024);
+        const show = movementMode === 'joystick' || (movementMode === 'auto' && isTouchOrSmall);
+        jz.classList.toggle('hidden', !show);
+        jb.classList.toggle('hidden', !show);
+      }
+      updateTouchControlsVisibility();
+
+      const keys = {}; let joyVec = { x: 0, y: 0 }, joyPointerId = null, camPointerId = null, lastCamPointer = { x: 0, y: 0 };
+      let camYaw = 0, camPitch = 0.35, camDist = 11, jumpBuffer = 0;
+      const joyZone = document.getElementById('joystick-zone'), joyKnob = document.getElementById('joystick-knob'), maxJoyRadius = 36;
+      function updateJoystick(clientX, clientY) {
+        const rect = joyZone.getBoundingClientRect();
+        let dx = clientX - (rect.left + rect.width / 2), dy = clientY - (rect.top + rect.height / 2);
+        const dist = Math.hypot(dx, dy);
+        if (dist > maxJoyRadius) { dx = (dx / dist) * maxJoyRadius; dy = (dy / dist) * maxJoyRadius; }
+        joyKnob.style.transform = `translate(${dx}px, ${dy}px)`; joyVec.x = dx / maxJoyRadius; joyVec.y = dy / maxJoyRadius;
+      }
+      joyZone.addEventListener('pointerdown', (e) => { e.stopPropagation(); ensureAudio(); joyPointerId = e.pointerId; joyZone.setPointerCapture(e.pointerId); updateJoystick(e.clientX, e.clientY); });
+      joyZone.addEventListener('pointermove', (e) => { if (e.pointerId === joyPointerId) updateJoystick(e.clientX, e.clientY); });
+      function resetJoystick(e) { if (e.pointerId === joyPointerId) { joyPointerId = null; joyVec.x = 0; joyVec.y = 0; joyKnob.style.transform = 'translate(0px, 0px)'; } }
+      joyZone.addEventListener('pointerup', resetJoystick); joyZone.addEventListener('pointercancel', resetJoystick);
+      document.getElementById('btn-touch-jump').addEventListener('pointerdown', (e) => { e.stopPropagation(); ensureAudio(); jumpBuffer = 0.18; });
+
+      canvas.addEventListener('pointerdown', (e) => { ensureAudio(); if (camPointerId === null) { camPointerId = e.pointerId; lastCamPointer = { x: e.clientX, y: e.clientY }; } });
+      window.addEventListener('pointermove', (e) => {
+        if (e.pointerId !== camPointerId) return;
+        const dx = e.clientX - lastCamPointer.x, dy = e.clientY - lastCamPointer.y; lastCamPointer = { x: e.clientX, y: e.clientY };
+        camYaw -= dx * 0.0065 * camSensitivity;
+        camPitch = Math.max(0.08, Math.min(1.15, camPitch + dy * 0.0055 * camSensitivity * (invertCamY ? -1 : 1)));
+      });
+      window.addEventListener('pointerup', (e) => { if (e.pointerId === camPointerId) camPointerId = null; });
+      window.addEventListener('pointercancel', (e) => { if (e.pointerId === camPointerId) camPointerId = null; });
+      canvas.addEventListener('wheel', (e) => { camDist = Math.max(5, Math.min(22, camDist + e.deltaY * 0.01)); }, { passive: true });
+
+      window.addEventListener('keydown', (e) => {
+        if (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA') { if (e.key === 'Escape') document.activeElement.blur(); return; }
+        ensureAudio(); keys[e.code] = true;
+        if (e.code === 'Space') { e.preventDefault(); jumpBuffer = 0.18; }
+        if (e.code === 'KeyR' && inGame) respawnPlayer();
+        if (e.code === 'Digit1') equipGear('speed'); if (e.code === 'Digit2') equipGear('gravity');
+        if (e.code === 'Digit3') equipGear('cola'); if (e.code === 'Digit4') equipGear('sword');
+        if (e.code === 'KeyF') useActiveGear();
+      });
+      window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+      // --- Settings Sync ---
+      function applyMovementMode(val) { movementMode = val; document.getElementById('set-movement').value = val; document.getElementById('ingame-movement').value = val; updateTouchControlsVisibility(); }
+      function applyGfxLevel(val) {
+        const lvl = parseInt(val, 10); renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 0.65 + (lvl / 10) * 0.85));
+        document.getElementById('set-gfx').value = lvl; document.getElementById('ingame-gfx').value = lvl;
+        document.getElementById('set-gfx-val').textContent = `${lvl} / 10`; document.getElementById('ingame-gfx-val').textContent = `${lvl} / 10`;
+      }
+      function applySens(val) {
+        camSensitivity = parseFloat(val); document.getElementById('set-sens').value = val; document.getElementById('ingame-sens').value = val;
+        document.getElementById('set-sens-val').textContent = `${camSensitivity.toFixed(1)}x`; document.getElementById('ingame-sens-val').textContent = `${camSensitivity.toFixed(1)}x`;
+      }
+      function applyVol(val) {
+        masterVolume = parseInt(val, 10) / 100; document.getElementById('set-vol').value = val; document.getElementById('ingame-vol').value = val;
+        document.getElementById('set-vol-val').textContent = `${val}%`; document.getElementById('ingame-vol-val').textContent = `${val}%`;
+      }
+      function applyShiftLock(checked) {
+        shiftLock = checked; document.getElementById('set-shiftlock-chk').checked = checked; document.getElementById('ingame-shiftlock').checked = checked;
+        const btn = document.getElementById('btn-shiftlock'); btn.classList.toggle('ring-2', shiftLock); btn.classList.toggle('ring-sky-400', shiftLock);
+      }
+      function applyInvertY(checked) { invertCamY = checked; document.getElementById('set-inverty').checked = checked; document.getElementById('ingame-inverty').checked = checked; }
+      function applyCamMode(val) { camMode = val; document.getElementById('set-cammode').value = val; document.getElementById('ingame-cammode').value = val; }
+      function applyPerf(checked) { document.getElementById('set-perf').checked = checked; document.getElementById('ingame-perf').checked = checked; document.getElementById('perf-stats').classList.toggle('hidden', !checked); }
+      function toggleFullscreen() { try { if (!document.fullscreenElement) document.documentElement.requestFullscreen(); else document.exitFullscreen(); } catch (err) { showToast('Tam ekran desteklenmiyor.', 'text-white/75'); } }
+
+      document.getElementById('set-movement').addEventListener('change', (e) => applyMovementMode(e.target.value));
+      document.getElementById('ingame-movement').addEventListener('change', (e) => applyMovementMode(e.target.value));
+      document.getElementById('set-cammode').addEventListener('change', (e) => applyCamMode(e.target.value));
+      document.getElementById('ingame-cammode').addEventListener('change', (e) => applyCamMode(e.target.value));
+      document.getElementById('set-gfx').addEventListener('input', (e) => applyGfxLevel(e.target.value));
+      document.getElementById('ingame-gfx').addEventListener('input', (e) => applyGfxLevel(e.target.value));
+      document.getElementById('set-sens').addEventListener('input', (e) => applySens(e.target.value));
+      document.getElementById('ingame-sens').addEventListener('input', (e) => applySens(e.target.value));
+      document.getElementById('set-vol').addEventListener('input', (e) => applyVol(e.target.value));
+      document.getElementById('ingame-vol').addEventListener('input', (e) => applyVol(e.target.value));
+      document.getElementById('set-shiftlock-chk').addEventListener('change', (e) => applyShiftLock(e.target.checked));
+      document.getElementById('ingame-shiftlock').addEventListener('change', (e) => applyShiftLock(e.target.checked));
+      document.getElementById('set-inverty').addEventListener('change', (e) => applyInvertY(e.target.checked));
+      document.getElementById('ingame-inverty').addEventListener('change', (e) => applyInvertY(e.target.checked));
+      document.getElementById('set-perf').addEventListener('change', (e) => applyPerf(e.target.checked));
+      document.getElementById('ingame-perf').addEventListener('change', (e) => applyPerf(e.target.checked));
+      document.getElementById('btn-fullscreen-menu').addEventListener('click', toggleFullscreen);
+      document.getElementById('btn-fullscreen-ingame').addEventListener('click', toggleFullscreen);
+      document.getElementById('btn-shiftlock').addEventListener('click', () => { applyShiftLock(!shiftLock); showToast(shiftLock ? 'Shift Lock Açık' : 'Shift Lock Kapalı', 'text-sky-300'); });
+
+      // --- HUD & Modal ---
+      const menuModal = document.getElementById('menu-modal');
+      document.getElementById('btn-menu').addEventListener('click', () => { renderServerList(); menuModal.classList.remove('hidden'); });
+      document.getElementById('server-pill').addEventListener('click', () => { renderServerList(); menuModal.classList.remove('hidden'); });
+      document.getElementById('btn-close-menu').addEventListener('click', () => menuModal.classList.add('hidden'));
+      document.getElementById('btn-resume').addEventListener('click', () => menuModal.classList.add('hidden'));
+      document.getElementById('btn-back-mainmenu').addEventListener('click', () => {
+        inGame = false; menuModal.classList.add('hidden');
+        document.getElementById('game-view').classList.add('hidden');
+        document.getElementById('main-menu').classList.remove('hidden');
+        renderFriendsUI();
+      });
+      document.getElementById('btn-chat-toggle').addEventListener('click', () => { const cp = document.getElementById('chat-panel'); cp.classList.toggle('hidden'); cp.classList.toggle('flex'); });
+      let hudHidden = false;
+      document.getElementById('btn-hud-hide').addEventListener('click', () => {
+        hudHidden = !hudHidden;
+        document.getElementById('icon-eye-open').classList.toggle('hidden', hudHidden);
+        document.getElementById('icon-eye-closed').classList.toggle('hidden', !hudHidden);
+        document.querySelectorAll('.hud-hideable').forEach(el => el.classList.toggle('!hidden', hudHidden));
+        if (hudHidden) {
+          document.getElementById('chat-panel').classList.add('!hidden');
+          document.getElementById('perf-stats').classList.add('!hidden');
+        } else {
+          document.getElementById('chat-panel').classList.remove('!hidden');
+          document.getElementById('perf-stats').classList.remove('!hidden');
+        }
+        showToast(hudHidden ? 'Ekran temizlendi (Sadece temel tuşlar)' : 'Tüm tuşlar gösteriliyor', 'text-sky-300');
+      });
+      document.getElementById('btn-lb-toggle').addEventListener('click', () => document.getElementById('leaderboard-panel').classList.toggle('hidden'));
+      document.getElementById('btn-respawn').addEventListener('click', respawnPlayer);
+      document.getElementById('btn-save-name').addEventListener('click', () => {
+        const val = document.getElementById('input-player-name').value.trim();
+        if (val) {
+          playerName = val; document.getElementById('menu-player-name').textContent = playerName;
+          document.getElementById('home-greeting-name').textContent = playerName;
+          document.getElementById('menu-avatar-dot').textContent = playerName[0].toUpperCase();
+          renderLeaderboard(); showToast(`Adın "${playerName}" olarak kaydedildi!`, 'text-sky-300');
+        }
+      });
+      document.getElementById('btn-reset-run').addEventListener('click', () => {
+        currentStage = 1; wonCourse = false; checkpointPos.set(0, 2.5, 0);
+        coinItems.forEach(c => { c.collected = false; c.mesh.visible = true; });
+        updateHUD(); respawnPlayer(); menuModal.classList.add('hidden'); showToast('Parkur sıfırlandı!', 'text-amber-300');
+      });
+
+      function updateHUD() {
+        document.getElementById('hud-stage').textContent = `${currentStage} / ${maxStageInWorld}`;
+        document.getElementById('hud-stage-mobile').textContent = `${currentStage}/${maxStageInWorld}`;
+        document.getElementById('hud-coins').textContent = coins; document.getElementById('hud-coins-mobile').textContent = coins;
+        document.getElementById('menu-coins').textContent = coins; renderLeaderboard();
+      }
+
+      // --- Physics Loop ---
+      let velocity = new THREE.Vector3(0, 0, 0), isGrounded = false, walkTime = 0, fpsCounter = 0, fpsTimer = 0;
+      function respawnPlayer() { player.group.position.copy(checkpointPos); velocity.set(0, 0, 0); sfx.hurt(); }
+
+      const clock = new THREE.Clock();
+      function animate() {
+        requestAnimationFrame(animate);
+        const dt = Math.min(clock.getDelta(), 0.05);
+        if (!inGame) return;
+
+        fpsCounter++; fpsTimer += dt;
+        if (fpsTimer >= 0.5) { document.getElementById('fps-val').textContent = Math.round(fpsCounter / fpsTimer); fpsCounter = 0; fpsTimer = 0; }
+
+        const elapsed = clock.getElapsedTime();
+        if (colaBoostTimer > 0) colaBoostTimer -= dt;
+        if (swordSwingTimer > 0) swordSwingTimer -= dt;
+        if (emoteTimer > 0) emoteTimer -= dt;
+
+        for (let i = 0; i < platforms.length; i++) {
+          const p = platforms[i];
+          if (p.type === 'moving') {
+            const offset = Math.sin(elapsed * p.moveSpeed) * p.moveAmp;
+            if (p.moveAxis === 'x') p.mesh.position.x = p.originPos.x + offset;
+            if (p.moveAxis === 'y') p.mesh.position.y = p.originPos.y + offset;
+            const mp = p.mesh.position;
+            p.box.min.set(mp.x - p.w / 2, mp.y - p.h / 2, mp.z - p.d / 2); p.box.max.set(mp.x + p.w / 2, mp.y + p.h / 2, mp.z + p.d / 2);
+          }
+        }
+        for (let i = 0; i < coinItems.length; i++) {
+          const c = coinItems[i]; if (c.collected) continue; c.mesh.rotation.y += dt * 2.5;
+          if (player.group.position.distanceTo(c.mesh.position) < 1.8) { c.collected = true; c.mesh.visible = false; coins += 1; sfx.coin(); updateHUD(); }
+        }
+
+
+        let moveX = joyVec.x, moveZ = joyVec.y;
+        if (keys['KeyW'] || keys['ArrowUp']) moveZ -= 1; if (keys['KeyS'] || keys['ArrowDown']) moveZ += 1;
+        if (keys['KeyA'] || keys['ArrowLeft']) moveX -= 1; if (keys['KeyD'] || keys['ArrowRight']) moveX += 1;
+
+        let baseSpeed = (keys['ShiftLeft'] || keys['ShiftRight']) ? customWalkSpeed * 1.38 : customWalkSpeed;
+        if (activeGear === 'speed') baseSpeed *= 1.65;
+        if (colaBoostTimer > 0) baseSpeed *= 1.35;
+
+        const moveVec = new THREE.Vector3(moveX, 0, moveZ), mag = Math.min(1, moveVec.length());
+        if (mag > 0.08) {
+          moveVec.normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), camYaw);
+          velocity.x = moveVec.x * baseSpeed * mag; velocity.z = moveVec.z * baseSpeed * mag;
+          if (!shiftLock) player.group.rotation.y = Math.atan2(moveVec.x, moveVec.z) + Math.PI;
+          if (camMode === 'follow' && camPointerId === null) camYaw -= moveX * dt * 1.4;
+          walkTime += dt * 11 * mag;
+          player.legL.rotation.x = Math.sin(walkTime) * 0.65; player.legR.rotation.x = -Math.sin(walkTime) * 0.65;
+          player.armL.rotation.x = -Math.sin(walkTime) * 0.55; player.armR.rotation.x = Math.sin(walkTime) * 0.55;
+        } else {
+          velocity.x *= 0.78; velocity.z *= 0.78;
+          player.legL.rotation.x *= 0.8; player.legR.rotation.x *= 0.8;
+          player.armL.rotation.x *= 0.8; player.armR.rotation.x *= 0.8;
+        }
+
+        if (shiftLock) player.group.rotation.y = camYaw;
+        if (swordSwingTimer > 0) player.armR.rotation.x = -1.6 + Math.sin(swordSwingTimer * 25) * 0.9;
+        if (emoteTimer > 0) { player.armL.rotation.z = 2.4 + Math.sin(elapsed * 12) * 0.5; player.armR.rotation.z = -2.4 - Math.sin(elapsed * 12) * 0.5; }
+        else { player.armL.rotation.z = 0; player.armR.rotation.z = 0; }
+
+        if (jumpBuffer > 0) jumpBuffer -= dt;
+        if (jumpBuffer > 0 && isGrounded) {
+          let jumpForce = customJumpPower;
+          if (activeGear === 'gravity') jumpForce *= 1.35;
+          if (colaBoostTimer > 0) jumpForce *= 1.2;
+          velocity.y = jumpForce; isGrounded = false; jumpBuffer = 0; sfx.jump();
+        }
+        velocity.y -= (activeGear === 'gravity' ? 18 : 34) * dt;
+
+        const pos = player.group.position; pos.x += velocity.x * dt; pos.z += velocity.z * dt;
+        const prevY = pos.y; pos.y += velocity.y * dt;
+
+        isGrounded = false; let shadowY = -999; const halfW = 0.55;
+        for (let i = 0; i < platforms.length; i++) {
+          const p = platforms[i], b = p.box;
+          if (pos.x + halfW > b.min.x && pos.x - halfW < b.max.x && pos.z + halfW > b.min.z && pos.z - halfW < b.max.z) {
+            if (b.max.y <= pos.y + 0.2 && b.max.y > shadowY) shadowY = b.max.y;
+            if (p.type === 'lava' && pos.y <= b.max.y + 0.15 && pos.y + 3.0 >= b.min.y) { showToast('Lava dokundun!', 'text-rose-300'); respawnPlayer(); break; }
+            if (velocity.y <= 0 && prevY >= b.max.y - 0.45 && pos.y <= b.max.y + 0.05) {
+              pos.y = b.max.y; velocity.y = 0; isGrounded = true;
+              if (p.type === 'bounce') { velocity.y = 22.5; isGrounded = false; sfx.jump(); }
+              else if (p.type === 'checkpoint' && p.stage > currentStage) {
+                currentStage = p.stage; checkpointPos.set(p.originPos.x, b.max.y + 1.0, p.originPos.z);
+                sfx.checkpoint(); updateHUD(); showToast(`Aşama ${currentStage} Kontrol Noktası!`, 'text-emerald-300');
+              } else if (p.type === 'finish' && !wonCourse) {
+                wonCourse = true; currentStage = maxStageInWorld; checkpointPos.set(p.originPos.x, b.max.y + 1.0, p.originPos.z);
+                sfx.win(); updateHUD(); showToast('TEBRİKLER! Parkuru Tamamladın!', 'text-amber-300');
+                addChatMessage('Sistem', `${playerName} parkuru tamamladı!`, 'text-amber-300', false);
+              }
+            }
+          }
+        }
+        if (shadowY > -500) { blobShadow.visible = true; blobShadow.position.set(pos.x, shadowY + 0.03, pos.z); }
+        else blobShadow.visible = false;
+        if (pos.y < -14) respawnPlayer();
+
+        camera.position.lerp(new THREE.Vector3(pos.x + Math.sin(camYaw) * Math.cos(camPitch) * camDist, pos.y + 2.2 + Math.sin(camPitch) * camDist, pos.z + Math.cos(camYaw) * Math.cos(camPitch) * camDist), 0.25);
+        if (micActive && micAnalyser && micDataArray) {
+          micAnalyser.getByteTimeDomainData(micDataArray);
+          let sum = 0;
+          for (let i = 0; i < micDataArray.length; i++) {
+            const v = (micDataArray[i] - 128) / 128;
+            sum += v * v;
+          }
+          const rms = Math.sqrt(sum / micDataArray.length);
+          const speaking = rms > 0.025;
+          micHeadSprite.visible = speaking;
+          if (speaking) {
+            const sc = 1.15 + Math.min(0.45, rms * 2.5);
+            micHeadSprite.scale.set(sc, sc, 1);
+          }
+        } else {
+          micHeadSprite.visible = false;
+        }
+        camera.lookAt(pos.x, pos.y + 2.0, pos.z);
+        renderer.render(scene, camera);
+      }
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        updateTouchControlsVisibility();
+        resizeStudioViewport(); renderStudioViewport();
+        resizeAvatarViewport(); renderAvatarPreview();
+      });
+
+
+      // --- Auth & User Persistence (Firebase + Server + localStorage) ---
+      function getLocalUsers() {
+        try { return JSON.parse(localStorage.getItem('bloxverse_users') || '{}'); } catch (e) { return {}; }
+      }
+      function setLocalUsers(obj) {
+        try { localStorage.setItem('bloxverse_users', JSON.stringify(obj)); } catch (e) {}
+      }
+      function saveCurrentUserProfile() {
+        const users = getLocalUsers();
+        if (users[playerName]) {
+          users[playerName].avatar = avatarConfig;
+          users[playerName].friends = Array.from(friends);
+          users[playerName].coins = coins;
+          setLocalUsers(users);
+        }
+        if (fbDb) {
+          try { fbDb.collection('users').doc(playerName).set({ name: playerName, gender: playerGender, avatar: avatarConfig, friends: Array.from(friends), coins }, { merge: true }); } catch (e) {}
+        }
+      }
+      function completeAuth(user) {
+        try { localStorage.setItem('bloxverse_session', JSON.stringify(user)); } catch (e) {}
+        playerName = user.name;
+        playerGender = user.gender || 'Belirtmek İstemiyorum';
+        if (user.avatar) avatarConfig = user.avatar;
+        if (Array.isArray(user.friends)) friends = new Set(user.friends);
+        if (typeof user.coins === 'number') coins = user.coins;
+        document.getElementById('input-player-name').value = playerName;
+        document.getElementById('menu-player-name').textContent = playerName;
+        document.getElementById('home-greeting-name').textContent = playerName;
+        document.getElementById('menu-avatar-dot').textContent = playerName[0].toUpperCase();
+        document.getElementById('menu-coins').textContent = coins;
+        document.getElementById('auth-screen').classList.add('hidden');
+        document.getElementById('main-menu').classList.remove('hidden');
+        rebuildAvatars(); renderFriendsUI(); renderLeaderboard();
+      }
+
+      document.getElementById('auth-tab-register').addEventListener('click', () => {
+        document.getElementById('register-form').classList.remove('hidden');
+        document.getElementById('login-form').classList.add('hidden');
+        document.getElementById('auth-tab-register').className = 'py-2 rounded-lg text-xs font-extrabold bg-sky-500 text-slate-950';
+        document.getElementById('auth-tab-login').className = 'py-2 rounded-lg text-xs font-extrabold text-white/70 hover:text-white';
+      });
+      document.getElementById('auth-tab-login').addEventListener('click', () => {
+        document.getElementById('login-form').classList.remove('hidden');
+        document.getElementById('register-form').classList.add('hidden');
+        document.getElementById('auth-tab-login').className = 'py-2 rounded-lg text-xs font-extrabold bg-sky-500 text-slate-950';
+        document.getElementById('auth-tab-register').className = 'py-2 rounded-lg text-xs font-extrabold text-white/70 hover:text-white';
+      });
+
+      document.getElementById('register-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const errEl = document.getElementById('reg-error'); errEl.classList.add('hidden');
+        const name = document.getElementById('reg-username').value.trim();
+        const password = document.getElementById('reg-password').value;
+        const gender = document.getElementById('reg-gender').value;
+        const users = getLocalUsers();
+
+        // Try server API first if hosted
+        try {
+          const res = await fetch('/api/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, password, gender, avatar: avatarConfig }) });
+          if (res.ok) {
+            const data = await res.json();
+            users[name] = data.user; setLocalUsers(users);
+            completeAuth(data.user); return;
+          } else if (res.status === 409) {
+            errEl.textContent = 'Bu isim alınmıştır'; errEl.classList.remove('hidden'); return;
+          }
+        } catch (err) {}
+
+        if (users[name]) { errEl.textContent = 'Bu isim alınmıştır'; errEl.classList.remove('hidden'); return; }
+        if (fbDb) {
+          try {
+            const existing = await fbDb.collection('users').doc(name).get();
+            if (existing.exists) { errEl.textContent = 'Bu isim alınmıştır'; errEl.classList.remove('hidden'); return; }
+          } catch (err) {}
+        }
+        const newUser = { name, password, gender, avatar: avatarConfig, friends: [], coins: 0 };
+        users[name] = newUser; setLocalUsers(users);
+        if (fbDb) { try { await fbDb.collection('users').doc(name).set(newUser); } catch (err) {} }
+        completeAuth(newUser);
+      });
+
+      document.getElementById('login-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const errEl = document.getElementById('login-error'); errEl.classList.add('hidden');
+        const name = document.getElementById('login-username').value.trim();
+        const password = document.getElementById('login-password').value;
+
+        try {
+          const res = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, password }) });
+          if (res.ok) {
+            const data = await res.json();
+            completeAuth(data.user); return;
+          } else if (res.status === 401) {
+            errEl.textContent = 'Kullanıcı adı veya şifre hatalı.'; errEl.classList.remove('hidden'); return;
+          }
+        } catch (err) {}
+
+        const users = getLocalUsers();
+        let u = users[name];
+        if (!u && fbDb) {
+          try { const doc = await fbDb.collection('users').doc(name).get(); if (doc.exists) u = doc.data(); } catch (err) {}
+        }
+        if (!u || u.password !== password) { errEl.textContent = 'Kullanıcı adı veya şifre hatalı.'; errEl.classList.remove('hidden'); return; }
+        completeAuth(u);
+      });
+
+      document.getElementById('btn-logout').addEventListener('click', () => {
+        inGame = false;
+        try { localStorage.removeItem('bloxverse_session'); } catch (e) {}
+        if (fbAuth) { try { fbAuth.signOut(); } catch (e) {} }
+        document.getElementById('main-menu').classList.add('hidden');
+        document.getElementById('auth-screen').classList.remove('hidden');
+      });
+
+      // Auto-restore session on page load so accidental refresh keeps user logged in
+      try {
+        const savedSess = localStorage.getItem('bloxverse_session');
+        if (savedSess) completeAuth(JSON.parse(savedSess));
+      } catch (e) {}
+
+      // Google Sign-In
+      document.getElementById('btn-google-login').addEventListener('click', async () => {
+        if (!fbAuth) { showToast('Firebase Auth hazır değil.', 'text-rose-300'); return; }
+        try {
+          const provider = new firebase.auth.GoogleAuthProvider();
+          const result = await fbAuth.signInWithPopup(provider);
+          const gUser = result.user;
+          const displayName = (gUser.displayName || 'Google_Oyuncu').replace(/\s+/g, '_').slice(0, 16);
+          const u = { name: displayName, gender: 'Belirtmek İstemiyorum', avatar: avatarConfig, friends: [], coins: 0 };
+          if (fbDb) {
+            try {
+              const doc = await fbDb.collection('users').doc(displayName).get();
+              if (doc.exists) Object.assign(u, doc.data());
+              else await fbDb.collection('users').doc(displayName).set(u);
+            } catch (e) {}
+          }
+          completeAuth(u);
+        } catch (err) {
+          showToast('Google girişi için Firebase Console > Authentication > Google aktif edilmeli.', 'text-rose-300');
+        }
+      });
+
+      // Phone Number Sign-In
+      let phoneConfirmResult = null;
+      document.getElementById('btn-phone-toggle').addEventListener('click', () => {
+        document.getElementById('phone-auth-box').classList.toggle('hidden');
+      });
+      document.getElementById('btn-send-sms').addEventListener('click', async () => {
+        const errEl = document.getElementById('phone-error'); errEl.classList.add('hidden');
+        if (!fbAuth) { errEl.textContent = 'Firebase Auth hazır değil.'; errEl.classList.remove('hidden'); return; }
+        const phone = document.getElementById('phone-number-input').value.trim();
+        if (!phone.startsWith('+')) { errEl.textContent = 'Başında +90 ile yazın (Örn: +905XXXXXXXXX)'; errEl.classList.remove('hidden'); return; }
+        try {
+          if (!window.rbxRecaptcha) {
+            window.rbxRecaptcha = new firebase.auth.RecaptchaVerifier('recaptcha-container', { size: 'invisible' });
+          }
+          phoneConfirmResult = await fbAuth.signInWithPhoneNumber(phone, window.rbxRecaptcha);
+          document.getElementById('phone-code-row').classList.remove('hidden');
+          showToast('SMS doğrulama kodu gönderildi!', 'text-emerald-300');
+        } catch (err) {
+          errEl.textContent = 'SMS gönderilemedi (Firebase Console > Authentication > Phone aktif edilmeli).';
+          errEl.classList.remove('hidden');
+        }
+      });
+      document.getElementById('btn-verify-sms').addEventListener('click', async () => {
+        const errEl = document.getElementById('phone-error'); errEl.classList.add('hidden');
+        if (!phoneConfirmResult) return;
+        const code = document.getElementById('phone-code-input').value.trim();
+        try {
+          const res = await phoneConfirmResult.confirm(code);
+          const phoneName = 'Tel_' + (res.user.phoneNumber || 'Oyuncu').slice(-4);
+          const u = { name: phoneName, gender: 'Belirtmek İstemiyorum', avatar: avatarConfig, friends: [], coins: 0 };
+          if (fbDb) { try { await fbDb.collection('users').doc(phoneName).set(u, { merge: true }); } catch (e) {} }
+          completeAuth(u);
+        } catch (err) {
+          errEl.textContent = 'Kod hatalı veya süresi doldu.';
+          errEl.classList.remove('hidden');
+        }
+      });
+
+
+      // --- Real-Time Multiplayer Bridge (Socket.IO + WebRTC Native Voice) ---
+      const remotePlayers = {};
+      const rtcPeers = {};
+      const remoteAudioEls = [];
+      let socket = null;
+      const RTC_CFG = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }] };
+
+      document.getElementById('btn-unblock-audio').addEventListener('click', () => {
+        remoteAudioEls.forEach(a => a.play().catch(() => {}));
+        document.getElementById('btn-unblock-audio').classList.add('hidden');
+      });
+
+      if (typeof io !== 'undefined') {
+        socket = io();
+        window.sendChatSocket = (txt) => {
+          if (socket && socket.connected) socket.emit('chatMessage', txt);
+        };
+
+        function createPeer(targetId, streamToAdd) {
+          if (rtcPeers[targetId]) {
+            if (streamToAdd) {
+              streamToAdd.getTracks().forEach(tr => {
+                const already = rtcPeers[targetId].getSenders().some(sn => sn.track && sn.track.id === tr.id);
+                if (!already) rtcPeers[targetId].addTrack(tr, streamToAdd);
+              });
+            }
+            return rtcPeers[targetId];
+          }
+          const pc = new RTCPeerConnection(RTC_CFG);
+          rtcPeers[targetId] = pc;
+          if (streamToAdd) {
+            streamToAdd.getTracks().forEach(tr => pc.addTrack(tr, streamToAdd));
+          }
+          pc.onicecandidate = (ev) => {
+            if (ev.candidate) socket.emit('rtcIce', { to: targetId, candidate: ev.candidate });
+          };
+          pc.ontrack = (ev) => {
+            const aud = document.createElement('audio');
+            aud.autoplay = true;
+            aud.playsInline = true;
+            aud.srcObject = ev.streams[0];
+            aud.volume = Math.min(1, masterVolume);
+            document.body.appendChild(aud);
+            remoteAudioEls.push(aud);
+            aud.play().catch(() => {
+              document.getElementById('btn-unblock-audio').classList.remove('hidden');
+            });
+          };
+          return pc;
+        }
+
+        window.startWebRTCVoice = async (stream) => {
+          for (const p of realOnlinePlayers) {
+            if (!p.id || p.id === socket.id) continue;
+            try {
+              const pc = createPeer(p.id, stream);
+              const offer = await pc.createOffer();
+              await pc.setLocalDescription(offer);
+              socket.emit('rtcOffer', { to: p.id, sdp: offer });
+            } catch (e) {}
+          }
+        };
+
+        window.stopWebRTCVoice = () => {
+          Object.keys(rtcPeers).forEach(id => {
+            try { rtcPeers[id].close(); } catch (e) {}
+            delete rtcPeers[id];
+          });
+        };
+
+        socket.on('rtcOffer', async ({ from, sdp }) => {
+          try {
+            const pc = createPeer(from, micActive ? micStream : null);
+            await pc.setRemoteDescription(new RTCSessionDescription(sdp));
+            const ans = await pc.createAnswer();
+            await pc.setLocalDescription(ans);
+            socket.emit('rtcAnswer', { to: from, sdp: ans });
+          } catch (e) {}
+        });
+
+        socket.on('rtcAnswer', async ({ from, sdp }) => {
+          try {
+            const pc = rtcPeers[from];
+            if (pc) await pc.setRemoteDescription(new RTCSessionDescription(sdp));
+          } catch (e) {}
+        });
+
+        socket.on('rtcIce', async ({ from, candidate }) => {
+          try {
+            const pc = rtcPeers[from];
+            if (pc && candidate) await pc.addIceCandidate(new RTCIceCandidate(candidate));
+          } catch (e) {}
+        });
+
+        function ensureRemoteAvatar(p) {
+          if (remotePlayers[p.id]) return remotePlayers[p.id];
+          const av = buildAvatarGroup(p.avatar || { hair: 'bacon', face: 'smile', skin: '#f3c99f', jacket: '#ef4444', pants: '#1e293b' });
+          const micSp = createMicSprite();
+          av.group.add(micSp);
+          scene.add(av.group);
+          remotePlayers[p.id] = { data: p, av, micSp };
+          return remotePlayers[p.id];
+        }
+        socket.on('onlinePlayersList', (list) => {
+          realOnlinePlayers = list || [];
+          renderFriendsUI();
+          renderLeaderboard();
+        });
+        socket.on('initPlayers', (all) => {
+          Object.values(all).forEach(p => { if (p.id !== socket.id) ensureRemoteAvatar(p); });
+        });
+        socket.on('playerJoined', async (p) => {
+          if (p.id !== socket.id) {
+            ensureRemoteAvatar(p);
+            showToast(`${p.name} oyuna katıldı!`, 'text-emerald-300');
+            if (micActive && micStream) {
+              try {
+                const pc = createPeer(p.id, micStream);
+                const offer = await pc.createOffer();
+                await pc.setLocalDescription(offer);
+                socket.emit('rtcOffer', { to: p.id, sdp: offer });
+              } catch (e) {}
+            }
+          }
+        });
+        socket.on('playerMoved', (p) => {
+          const rp = ensureRemoteAvatar(p);
+          rp.av.group.position.set(p.x, p.y, p.z);
+          rp.av.group.rotation.y = p.rotY || 0;
+          rp.micSp.visible = !!p.speaking;
+        });
+        socket.on('playerLeft', (id) => {
+          if (remotePlayers[id]) { scene.remove(remotePlayers[id].av.group); delete remotePlayers[id]; }
+          if (rtcPeers[id]) { try { rtcPeers[id].close(); } catch (e) {} delete rtcPeers[id]; }
+        });
+        socket.on('chatMessage', (m) => {
+          addChatMessage(m.name, m.text, 'text-emerald-300', false);
+        });
+        setInterval(() => {
+          if (socket && socket.connected) {
+            socket.emit('updateState', {
+              name: playerName,
+              x: player.group.position.x,
+              y: player.group.position.y,
+              z: player.group.position.z,
+              rotY: player.group.rotation.y,
+              stage: currentStage,
+              speaking: micHeadSprite.visible,
+              avatar: avatarConfig
+            });
+          }
+        }, 70);
+      }
+
+      renderGamesGrid();
+      renderFriendsUI();
+      renderStudioParts();
+      syncStudioProps();
+      rebuildAvatars();
+      animate();
+    });
+  </script>
+</body>
+</html>
